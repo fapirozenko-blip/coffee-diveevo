@@ -454,27 +454,45 @@ function addImage(parent, url, alt, options = {}) {
 function renderPromos() {
   const announcements = $("announcements");
   const active = records("promos", rows.promos).filter((promo) => isYes(promo["Активно"]) && (promo["Заголовок"] || promo["Текст"]));
-  announcements.replaceChildren(...active.map((promo) => {
+  if (!active.length) {
+    announcements.replaceChildren();
+    return;
+  }
+  const grid = node("div", "promo-grid");
+  grid.append(...active.map((promo) => {
     const line = node("article", "promo-card");
-    const photo = imageUrl(promo["Фото"]); if (photo) addImage(line, photo, promo["Заголовок"]);
-    addText(line, "strong", "", promo["Заголовок"]);
-    if (promo["Текст"]) line.append(promo["Заголовок"] ? ` · ${promo["Текст"]}` : promo["Текст"]);
+    addText(line, "h3", "", promo["Заголовок"]);
+    addText(line, "p", "muted", promo["Текст"]);
     return line;
   }));
+  const heading = node("div", "promo-heading");
+  heading.append(node("p", "eyebrow", "Особенное для вас"), node("h2", "promo-title", "Повод заглянуть к нам"));
+  announcements.replaceChildren(heading, grid);
+}
+
+function addCardMedia(card, item) {
+  const media = node("div", "card-media");
+  const photo = imageUrl(item["Фото"]);
+  if (photo) addImage(media, photo, item["Название"]);
+  card.append(media);
 }
 
 function renderShowcase() {
   $("showcase-note").hidden = !demo.menu;
   $("showcase-grid").replaceChildren(...menu.filter((item) => item.featured).map((item) => {
     const card = node("article", "showcase-card");
-    const photo = imageUrl(item["Фото"]); if (photo) addImage(card, photo, item["Название"], { onError: () => card.classList.add("menu-card--no-photo") }); else card.classList.add("menu-card--no-photo");
+    addCardMedia(card, item);
+    const body = node("div", "showcase-card-body");
     const category = key(item["Категория"]);
     const label = category === "десерты" ? "Десерт на витрине" : category === "основные блюда" ? "Блюдо дня" : "Выбор дня";
-    addText(card, "p", "eyebrow", label);
-    addText(card, "h3", "", item["Название"]);
-    addText(card, "p", "muted", item["Описание"]);
-    addText(card, "p", "volume", item["Объем"]);
-    addText(card, "p", "price", rubles(item["Цена"]));
+    addText(body, "p", "eyebrow", label);
+    addText(body, "h3", "", item["Название"]);
+    addText(body, "p", "muted", item["Описание"]);
+    const details = node("div", "showcase-card-details");
+    addText(details, "p", "volume", item["Объем"]);
+    addText(details, "p", "price", rubles(item["Цена"]));
+    if (details.childElementCount) body.append(details);
+    card.append(body);
     return card;
   }));
 }
@@ -634,46 +652,85 @@ function renderTagFilters() {
  renderButtons($("filters"),filters.map(label=>({label,value:label})),selectedTag,value=>{selectedTag=value;});
 }
 var menuLimit = 6;
+function updateMenuOverflow(element) {
+  const overflowing = element.scrollHeight > element.clientHeight + 1;
+  if (element.matches(".item-tags")) {
+    if (overflowing) element.tabIndex = 0;
+    else element.removeAttribute("tabindex");
+  } else {
+    const toggle = element.nextElementSibling;
+    if (toggle.getAttribute("aria-expanded") === "false") toggle.hidden = !overflowing;
+  }
+}
+
+function refreshMenuOverflow() {
+  $("menu-grid").querySelectorAll(".item-tags, .menu-description").forEach(updateMenuOverflow);
+}
+
+const menuOverflowObserver = "ResizeObserver" in window
+  ? new ResizeObserver((entries) => entries.forEach(({ target }) => updateMenuOverflow(target)))
+  : null;
+if (!menuOverflowObserver) window.addEventListener("resize", refreshMenuOverflow);
+document.fonts?.addEventListener("loadingdone", refreshMenuOverflow);
+
 function renderMenuItems(keepLimit = false) {
   if (!keepLimit) menuLimit = 6;
   const visible = menu.filter((item) => (!searchText || key([item["Название"], item["Описание"], item["Категория"], ...item.tags].join(" ")).includes(searchText)) && (!selectedCategory || item.categoryKey === selectedCategory)
     && (selectedTag === filters[0] || item.tags.some((tag) => key(tag) === key(selectedTag))));
-  $("menu-grid").replaceChildren(...visible.slice(0,menuLimit).map((item) => {
+  menuOverflowObserver?.disconnect();
+  $("menu-grid").replaceChildren(...visible.slice(0,menuLimit).map((item, index) => {
     const card = node("article", "menu-card");
-    const photo = imageUrl(item["Фото"]);
-    if (photo) addImage(card, photo, item["Название"]);
+    addCardMedia(card, item);
     const body = node("div", "menu-card-body");
-    const heading = node("div", "item-heading");
-    addText(heading, "h3", "", item["Название"]);
-    const prices = item["Цена"].split(/\s*\/\s*/);
-    const volumes = item["Объем"].split(/\s*\/\s*/);
+    addText(body, "h3", "", item["Название"]);
+    const price = item["Цена"];
+    const volume = item["Объем"];
+    const prices = price.split(/\s*\/\s*/);
+    const volumes = volume.split(/\s*\/\s*/);
     const pairPrices = prices.length > 1 && prices.length === volumes.length
       && prices.every(isNumericPrice) && volumes.every(Boolean);
-    if (pairPrices) {
-      const unit = item["Объем"].match(/(мл|г|л)$/i)?.[0];
+    if (price || volume) {
+      const unit = volume.match(/(мл|г|л)$/i)?.[0];
       const variants = node("div", "price-variants");
-      prices.forEach((price, index) => {
+      const pairs = pairPrices ? prices.map((value, i) => {
+        const size = volumes[i];
+        return [unit && /\d$/.test(size) ? `${size} ${unit}` : size, value];
+      }) : [[volume, price]];
+      for (const [size, amount] of pairs) {
         const variant = node("div", "price-variant");
-        const volume = volumes[index];
-        addText(variant, "span", "volume", unit && /\d$/.test(volume) ? `${volume} ${unit}` : volume);
-        addText(variant, "strong", "price", rubles(price));
+        addText(variant, "span", "volume", size);
+        addText(variant, "strong", "price", rubles(amount));
         variants.append(variant);
-      });
-      heading.append(variants);
-    } else {
-      addText(heading, "p", "price", rubles(item["Цена"]));
+      }
+      body.append(variants);
     }
-    body.append(heading);
-    addText(body, "p", "muted", item["Описание"]);
-    if (!pairPrices) addText(body, "p", "volume", item["Объем"]);
+    if (item["Описание"]) {
+      const details = node("div", "menu-card-details");
+      const description = node("p", "muted menu-description", item["Описание"]);
+      description.id = `menu-description-${index + 1}`;
+      const toggle = node("button", "description-toggle", "Подробнее");
+      toggle.type = "button";
+      toggle.hidden = true;
+      toggle.setAttribute("aria-controls", description.id);
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.addEventListener("click", () => {
+        const expanded = description.classList.toggle("is-expanded");
+        toggle.setAttribute("aria-expanded", String(expanded));
+        toggle.textContent = expanded ? "Свернуть" : "Подробнее";
+      });
+      details.append(description, toggle);
+      body.append(details);
+    }
     if (item.tags.length) {
       const tags = node("ul", "item-tags");
       tags.append(...item.tags.map((tag) => node("li", "", tag)));
-      body.append(tags);
+      card.querySelector(".card-media").append(tags);
     }
     card.append(body);
     return card;
   }));
+  $("menu-grid").querySelectorAll(".item-tags, .menu-description").forEach((element) => menuOverflowObserver?.observe(element));
+  if (!menuOverflowObserver) refreshMenuOverflow();
   const emptyText = menu.length ? "По этим фильтрам ничего не найдено." : "Меню обновляется.";
   $("empty-menu").hidden = visible.length > 0;
   $("menu-more-wrap").hidden = visible.length <= 6;
@@ -956,9 +1013,13 @@ function renderHours() {
   }).filter(Boolean).join("; ");
   const special = [extra,setting("Особый режим")].filter(Boolean).join("; ");
   schedule = { weekday: parseHours(weekdays), weekend: parseHours(weekends), special };
-  $("hours").replaceChildren(...[["Пн–Пт", weekdays], ["Сб–Вс", weekends]].flatMap(([label, value]) => {
-    return value ? [node("dt", "", label), node("dd", "", value)] : [];
+  const hours = $("hours");
+  hours.replaceChildren(...[["Пн–Пт", weekdays], ["Сб–Вс", weekends]].filter(([, value]) => value).map(([label, value]) => {
+    const row = node("div", "hours-row");
+    row.append(node("dt", "", label), node("dd", "", value));
+    return row;
   }));
+  hours.hidden = !(weekdays || weekends);
   $("hours-block").hidden = !(weekdays || weekends || special);
   $("hours-note").hidden = !demo.settings;
   $("special-hours").hidden = !special;
@@ -995,31 +1056,39 @@ function renderContacts() {
   const phone = setting("Телефон").replace(/^\+7\s*\(900\)\s*000-00-00$/, "");
   const digits = phone.replace(/\D/g, "");
   $("phone-block").hidden = !digits;
-  $("phone").textContent = phone;
+  $("phone-number").textContent = phone;
   if (digits) $("phone").href = `tel:${phone.startsWith("+") ? "+" : ""}${digits}`;
   else $("phone").removeAttribute("href");
 
-  const telegram = serviceUrl(setting("Telegram", "Ссылка Telegram", "Ссылка на Telegram", "Телеграм"),
-    /^(?:www\.)?(?:t\.me|telegram\.me)$/, /^\/.+/);
-  const vk = serviceUrl(setting("VK", "Ссылка VK", "Ссылка на VK", "ВКонтакте"),
-    /^(?:www\.|m\.)?vk\.(?:com|ru)$/, /^\/.+/);
-  link("telegram", telegram);
-  link("vk", vk);
-  const social=$("social");
-  social.querySelectorAll("[data-custom-contact]").forEach(el=>el.remove());
+  const socialLinks = [
+    ["telegram", "Telegram", /^(?:www\.)?(?:t\.me|telegram\.me)$/, "Телеграм"],
+    ["vk", "VK", /^(?:www\.|m\.)?vk\.(?:com|ru)$/, "ВКонтакте"],
+    ["instagram", "Instagram", /^(?:www\.)?instagram\.com$/],
+    ["max", "MAX", /^(?:www\.)?max\.ru$/]
+  ];
+  for (const [id, label, host, ...aliases] of socialLinks) {
+    const path = id === "max" ? /^\/(?:[^/]|$)/ : /^\/[^/]/;
+    const url = settingEnabled(`Показывать кнопку ${label}`)
+      ? serviceUrl(setting(label, `Ссылка ${label}`, `Ссылка на ${label}`, ...aliases), host, path)
+      : null;
+    link(id, url);
+  }
+  $("social").hidden = socialLinks.every(([id]) => $(id).hidden);
+
+  const customContacts = $("custom-contacts");
+  customContacts.replaceChildren();
   for(const [name,value] of settings){
     const match=name.match(/^(?:контакт|соцсеть|канал)\s*:\s*(.+)$/);
     if(!match||!value)continue;
     const url=httpUrl(value);
     const el=node(url?"a":"span",url?"button button-outline":"custom-contact",match[1]+(url?"":": "+value));
-    el.dataset.customContact="true";
     if(url){el.href=url.href;el.target="_blank";el.rel="noopener noreferrer";}
-    social.append(el);
+    customContacts.append(el);
   }
-  social.hidden = !telegram && !vk && !social.querySelector("[data-custom-contact]");
+  customContacts.hidden = !customContacts.childElementCount;
 
   const yandexHost = /^(?:www\.)?yandex\.(?:ru|com)$/;
-  let route = serviceUrl(setting("Маршрут в Яндекс Картах", "Ссылка на Яндекс Карты", "Ссылка Яндекс Карты", "Яндекс Карты", "Яндекс маршрут", "Ссылка на маршрут", "Маршрут Яндекс", "Ссылка Яндекс", "Ссылка на Яндекс Маршрут"),
+  let route = serviceUrl(setting("Ссылка Яндекс Карты", "Маршрут в Яндекс Картах", "Ссылка на Яндекс Карты", "Яндекс Карты", "Яндекс маршрут", "Ссылка на маршрут", "Маршрут Яндекс", "Ссылка Яндекс", "Ссылка на Яндекс Маршрут"),
     yandexHost, /^\/maps(?:\/|$)/);
   const destination = route?.searchParams.get("rtext")?.split("~").filter(Boolean).at(-1);
   const point = coordinates(destination) || coordinates(setting("Координаты", "Координаты кофейни"))
@@ -1036,7 +1105,7 @@ function renderContacts() {
     route.searchParams.set("rtext", `~${routeAddress}`);
     route.searchParams.set("rtt", "mt");
   }
-  const gisCandidate = serviceUrl(setting("Открыть в 2ГИС", "2ГИС", "Ссылка на 2ГИС", "Ссылка 2ГИС", "2GIS"),
+  const gisCandidate = serviceUrl(setting("Ссылка 2ГИС", "Открыть в 2ГИС", "2ГИС", "Ссылка на 2ГИС", "2GIS"),
     /^(?:(?:www\.)?2gis\.ru|go\.2gis\.com)$/, /^\/.+/);
   const gisDestination = point ? `${point.lat}, ${point.lon}` : routeAddress;
   const gis = gisCandidate || (gisDestination ? new URL(`https://2gis.ru/search/${encodeURIComponent(gisDestination)}`) : null);
@@ -1060,7 +1129,6 @@ function renderContacts() {
   const gisButton = gisEnabled ? gis : null;
   const googleButton = googleEnabled ? googleRoute : null;
   link("yandex", yandexButton);
-  link("map-link", route);
   link("gis", gisButton);
   link("google-maps", googleButton);
   const primaryRoute = yandexButton || gisButton || googleButton;
@@ -1089,9 +1157,8 @@ function renderContacts() {
     const frame = node("iframe");
     frame.title = "Кофейня на Яндекс Картах";
     frame.loading = "lazy";
-    frame.tabIndex = -1;
     frame.src = embed.href;
-    $("map").insertBefore(frame, $("map-link"));
+    $("map").append(frame);
   }
 }
 
@@ -1108,7 +1175,7 @@ function renderSettings() {
 
 var galleryTimer;
 function loadedGalleryPhotos(gallery) {
-  return [...gallery.querySelectorAll("img")].filter((image) => image.complete && image.naturalWidth > 0);
+  return [...gallery.querySelectorAll(":scope > img")].filter((image) => image.complete && image.naturalWidth > 0);
 }
 
 function setupGallery(gallery) {
@@ -1203,6 +1270,16 @@ const renderers = {
   amenities: renderAmenities, sections: null, exceptions: renderHours
 };
 observeGallery();
+if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const sectionMotion = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      entry.target.classList.add("section-enter");
+      sectionMotion.unobserve(entry.target);
+    }
+  }, { threshold: .08 });
+  document.querySelectorAll("main > section:not(.hero), #announcements").forEach((section) => sectionMotion.observe(section));
+}
 setupShowcaseScrolling();
 setupCategoryScrolling();
 renderMenuSections();
