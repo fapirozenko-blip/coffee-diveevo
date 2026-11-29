@@ -413,7 +413,8 @@ function addImage(parent, url, alt, options = {}) {
   if (parent.id === "gallery") {
     image.tabIndex = 0;
     image.setAttribute("role", "button");
-    image.setAttribute("aria-label", "Открыть фотографию на весь экран");
+    const number = parent.querySelectorAll(":scope > img").length;
+    image.setAttribute("aria-label", `Открыть фото ${number} на весь экран: ${alt}`);
 
     const open = () => {
       if (document.querySelector(".gallery-photo-dialog")) return;
@@ -860,6 +861,7 @@ function gallerySheetPhotos() {
 }
 
 let heroSources = "";
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 function renderHeroPhotos() {
   const hero = $("hero-visual");
   const art = $("hero-art");
@@ -884,24 +886,37 @@ function renderHeroPhotos() {
     art.hidden = Boolean(next);
   }
   art.hidden = false;
-  galleryPhotos.forEach(({url}, index) => {
+  let nextPhoto = 0;
+  let loadingSlide = false;
+  function loadNextSlide() {
+    if (loadingSlide || nextPhoto >= galleryPhotos.length) return;
+    const { url } = galleryPhotos[nextPhoto++];
+    loadingSlide = true;
     const image = node("img", "hero-slide");
     image.alt = "";
-    image.loading = index === 0 ? "eager" : "lazy";
     image.decoding = "async";
     image.draggable = false;
     image.setAttribute("aria-hidden","true");
-    image.addEventListener("load", () => showSlide(), { once: true });
-    image.addEventListener("error", () => {
-      image.remove();
+    function finish(failed) {
+      if (image.parentElement !== hero) return;
+      loadingSlide = false;
+      const hadSlide = Boolean(hero.querySelector(".hero-slide.is-active"));
+      if (failed) image.remove();
       showSlide();
-    }, { once: true });
-    image.src = url.href;
+      if (!hadSlide && (failed || (!reducedMotion.matches && !document.hidden))) loadNextSlide();
+    }
+    image.addEventListener("load", () => finish(false), { once: true });
+    image.addEventListener("error", () => finish(true), { once: true });
     hero.append(image);
-  });
-  if (galleryPhotos.length > 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    image.src = url.href;
+  }
+  // Кадры занимают одну область, поэтому loading=lazy не разделяет их загрузку.
+  loadNextSlide();
+  if (galleryPhotos.length > 1) {
     window.heroSlideshowTimer = window.setInterval(() => {
-      if (!document.hidden) showSlide(true);
+      if (document.hidden || reducedMotion.matches || hero.matches(":hover")) return;
+      showSlide(true);
+      loadNextSlide();
     }, 3250);
   }
 }
@@ -1158,6 +1173,68 @@ function coordinates(value) {
   return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
 }
 
+function renderContactMap(point) {
+  const map = $("map");
+  function hideMap() {
+    map.hidden = true;
+    $("map-note").hidden = true;
+  }
+  if (!point) {
+    hideMap();
+    return;
+  }
+
+  const center = `${point.lon},${point.lat}`;
+  const embed = new URL("https://yandex.ru/map-widget/v1/");
+  embed.search = new URLSearchParams({ ll: center, pt: `${center},pm2rdm`, z: "17", l: "map" });
+  function loadMap() {
+    if (!navigator.onLine) {
+      hideMap();
+      return;
+    }
+    const frame = node("iframe");
+    frame.title = "Кофейня на Яндекс Картах";
+    frame.setAttribute("data-map-loading", "");
+    frame.referrerPolicy = "no-referrer";
+    frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox");
+    const timer = window.setTimeout(hideFrame, 15000);
+    function hideFrame() {
+      clearTimeout(timer);
+      window.removeEventListener("offline", hideFrame);
+      document.removeEventListener("securitypolicyviolation", handleFramePolicy);
+      const wasFocused = document.activeElement === frame;
+      frame.remove();
+      hideMap();
+      if (wasFocused) $("map-actions").querySelector("a:not([hidden])")?.focus({ preventScroll: true });
+    }
+    function handleFramePolicy(event) {
+      if (event.effectiveDirective === "frame-src" && event.disposition === "enforce") hideFrame();
+    }
+    frame.addEventListener("load", () => {
+      // Событие завершения навигации не гарантирует, что Яндекс отрисовал карту.
+      if (!frame.isConnected) return;
+      clearTimeout(timer);
+      frame.removeAttribute("data-map-loading");
+    }, { once: true });
+    frame.addEventListener("error", hideFrame, { once: true });
+    window.addEventListener("offline", hideFrame, { once: true });
+    document.addEventListener("securitypolicyviolation", handleFramePolicy);
+    frame.src = embed.href;
+    map.append(frame);
+  }
+
+  if (!("IntersectionObserver" in window)) {
+    loadMap();
+    return;
+  }
+  const observer = new IntersectionObserver((entries) => {
+    if (!entries.some(({ isIntersecting }) => isIntersecting)) return;
+    observer.disconnect();
+    loadMap();
+  }, { rootMargin: "200px" });
+  observer.observe(map);
+}
+
 function renderContacts() {
   const address = setting("Адрес");
   const landmark = setting("Ориентир");
@@ -1218,6 +1295,8 @@ function renderContacts() {
   const gisDestination = point ? `${point.lat}, ${point.lon}` : routeAddress;
   const gis = gisCandidate || (gisDestination ? new URL(`https://2gis.ru/search/${encodeURIComponent(gisDestination)}`) : null);
   let googleRoute = siteSecurity.map("google", setting("Ссылка Google Карты", "Ссылка на Google Карты"));
+  const widgetPoint = coordinates(googleRoute?.searchParams.get("destination") || googleRoute?.searchParams.get("daddr"))
+    || coordinates(destination);
   const googleDestination = point ? `${point.lat},${point.lon}` : routeAddress || destination;
   if (!googleRoute && googleDestination) {
     googleRoute = new URL("https://www.google.com/maps/dir/");
@@ -1241,28 +1320,7 @@ function renderContacts() {
   const mapNote = $("map-note");
   mapNote.hidden = !primaryRoute && (hasMapSettings || !(yandexEnabled || gisEnabled || googleEnabled));
   mapNote.textContent = primaryRoute ? "Выберите сервис, чтобы открыть маршрут." : "Точный адрес пока не указан.";
-  let embed = siteSecurity.map("yandexFrame", setting("Виджет Яндекс Карт", "Миникарта Яндекс", "Карта iframe"));
-  if (!embed && (point || routeAddress || destination)) {
-    embed = new URL("https://yandex.ru/map-widget/v1/");
-    if (point) {
-      const center = `${point.lon},${point.lat}`;
-      embed.search = new URLSearchParams({ ll: center, pt: `${center},pm2rdm`, z: "16", l: "map" });
-    } else {
-      embed.searchParams.set("text", routeAddress || destination);
-      embed.searchParams.set("z", "16");
-    }
-  }
-  const oldFrame = $("map").querySelector("iframe");
-  if (oldFrame && oldFrame.src !== embed?.href) oldFrame.remove();
-  if (embed && oldFrame?.src !== embed.href) {
-    const frame = node("iframe");
-    frame.title = "Кофейня на Яндекс Картах";
-    frame.loading = "lazy";
-    frame.referrerPolicy = "no-referrer";
-    frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox");
-    frame.src = embed.href;
-    $("map").append(frame);
-  }
+  renderContactMap(widgetPoint);
 }
 
 function renderSettings() {
@@ -1278,7 +1336,9 @@ function loadedGalleryPhotos(gallery) {
 
 function setupGallery(gallery) {
   clearInterval(galleryTimer);
-  gallery.querySelector(".gallery-controls")?.remove();
+  const oldControls = gallery.querySelector(".gallery-controls");
+  const focusedControl = oldControls ? [...oldControls.children].indexOf(document.activeElement) : -1;
+  oldControls?.remove();
   gallery.onkeydown = gallery.ontouchstart = gallery.ontouchend = gallery.ontouchcancel = null;
   const list = loadedGalleryPhotos(gallery);
   const quote = $("gallery-quote");
@@ -1288,7 +1348,6 @@ function setupGallery(gallery) {
   if (!list.length) return;
 
   let index = Math.max(0, list.findIndex((image) => !image.hidden));
-  let paused = gallery.matches(":hover") || gallery.contains(document.activeElement);
   const show = (delta = 0) => {
     const focusedImage = document.activeElement === list[index];
     index = (index + delta + list.length) % list.length;
@@ -1300,31 +1359,29 @@ function setupGallery(gallery) {
   };
   if (list.length > 1) {
     const controls = node("div", "gallery-controls");
-    const step = (delta) => { paused = true; show(delta); };
+    const step = (delta) => show(delta);
     controls.append(galleryArrow(-1, step), galleryArrow(1, step));
     gallery.append(controls);
-    gallery.onmouseenter = () => { paused = true; };
-    gallery.onmouseleave = () => { paused = false; };
-    gallery.onfocusin = () => { paused = true; };
-    gallery.onfocusout = event => { if (!gallery.contains(event.relatedTarget)) paused = false; };
     gallery.onkeydown = event => {
       if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
       event.preventDefault();
       step(event.key === "ArrowLeft" ? -1 : 1);
     };
     let touchStart;
-    gallery.ontouchstart = event => { touchStart = event.changedTouches[0]; paused = true; };
+    gallery.ontouchstart = event => { touchStart = event.changedTouches[0]; };
     gallery.ontouchend = event => {
       const direction = swipeDirection(touchStart, event.changedTouches[0]);
       if (direction) show(direction);
       gallery.ontouchcancel();
     };
-    gallery.ontouchcancel = () => { touchStart = null; paused = gallery.contains(document.activeElement); };
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      galleryTimer = setInterval(() => {
-        if (!paused && !document.hidden && !document.querySelector(".gallery-photo-dialog")) show(1);
-      }, 3250);
-    }
+    gallery.ontouchcancel = () => { touchStart = null; };
+    galleryTimer = setInterval(() => {
+      if (document.hidden || reducedMotion.matches || touchStart ||
+          gallery.matches(":hover") || gallery.contains(document.activeElement) ||
+          document.querySelector(".gallery-photo-dialog")) return;
+      show(1);
+    }, 3250);
+    if (focusedControl >= 0) controls.children[focusedControl]?.focus({ preventScroll: true });
   }
   show();
 }
@@ -1495,6 +1552,7 @@ $("menu-reset").addEventListener("click", () => {
 });
 
 async function initialize() {
+  document.documentElement.setAttribute("data-initializing", "");
   const fontsReady = prepareFonts();
   try {
     // Собираем один снимок, чтобы настройки, порядок разделов и контент появились вместе.
@@ -1518,6 +1576,7 @@ async function initialize() {
     console.error("Не удалось подготовить страницу кофейни:", error);
     $("menu-error").hidden = false;
   } finally {
+    document.documentElement.removeAttribute("data-initializing");
     document.documentElement.removeAttribute("data-startup");
     const fragment = location.hash.slice(1);
     if (fragment && !$(fragment)?.closest("[hidden]")) $(fragment)?.scrollIntoView({ behavior: "instant" });

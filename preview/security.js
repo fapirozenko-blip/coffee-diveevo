@@ -90,12 +90,12 @@ if (siteFonts) {
 }
 
 if (document.documentElement.hasAttribute("data-preview")) {
-  document.documentElement.setAttribute("data-startup", "");
-  window.addEventListener("error", (event) => {
-    if (event.target !== document.getElementById("site-script")) return;
-    document.documentElement.removeAttribute("data-startup");
-    const showError = () => { document.getElementById("menu-error").hidden = false; };
-    if (document.getElementById("menu-error")) showError();
-    else document.addEventListener("DOMContentLoaded", showError, { once: true });
-  }, true);
+  const root = document.documentElement;
+  root.setAttribute("data-startup", "");
+  document.addEventListener("DOMContentLoaded", () => {
+    // Отложенный скрипт к этому моменту либо запущен, либо не смог запуститься.
+    if (!root.hasAttribute("data-startup") || root.hasAttribute("data-initializing")) return;
+    root.removeAttribute("data-startup");
+    document.getElementById("menu-error").hidden = false;
+  }, { once: true });
 }
