@@ -1,0 +1,170 @@
+/* Composition refinements for the approved WebP set. Remove this link to restore the earlier placement. */
+.announcements::after {
+  width: clamp(5.4rem, 13.5vw, 11.8rem);
+  height: clamp(2rem, 5.4vw, 5.15rem);
+  inset-inline-start: 1.25rem;
+  transform: rotate(-8deg);
+}
+
+.showcase-tools::before {
+  width: clamp(4rem, 12vw, 11rem);
+  height: clamp(2.4rem, 6.25vw, 5rem);
+  opacity: .82;
+  transform: rotate(-8deg);
+}
+
+#menu > .section-heading::after {
+  inset-inline: auto 1.2rem;
+  width: clamp(7.5rem, 27vw, 25rem);
+  height: clamp(3.25rem, 10vw, 9.4rem);
+  opacity: .66;
+}
+
+.menu-more-wrap::after {
+  width: clamp(2.5rem, 8.25vw, 7.45rem);
+  height: clamp(1.95rem, 4.25vw, 3.95rem);
+  transform: translateY(-50%) rotate(9deg);
+}
+
+.about::before {
+  width: clamp(7rem, 31vw, 30rem);
+  height: clamp(3.15rem, 12vw, 10.7rem);
+  opacity: .53;
+}
+
+.about::after {
+  background-image: url("./images/decor/flowering-v2/02-flowering-branch.webp"), url("./images/decor/flowering-v2/07-petals.webp");
+  background-position: left bottom, right center;
+  background-size: 66% auto, 35% auto;
+  width: 7rem;
+  height: 2.5rem;
+  opacity: .52;
+}
+
+.contact-section > .shell::before {
+  inset-inline-start: 1.2rem;
+  width: clamp(9.5rem, 21vw, 19rem);
+  height: clamp(3.8rem, 10vw, 8rem);
+  opacity: .23;
+  transform: rotate(-11deg);
+}
+
+.directions::after {
+  width: clamp(5.5rem, 13.2vw, 11.9rem);
+  height: clamp(2.65rem, 6.4vw, 5.7rem);
+  inset-inline-end: 1.35rem;
+  background-position: right center;
+  transform: rotate(-5deg);
+  opacity: .66;
+}
+
+@media (max-width: 47.99rem) {
+  .hero-copy {
+    position: relative;
+    isolation: isolate;
+  }
+  .hero-copy::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    inset: -.45rem .25rem auto auto;
+    width: min(77%, 17rem);
+    aspect-ratio: 409 / 267;
+    background: url("./images/decor/flowering-v2/01-main-branch.webp") center / contain no-repeat;
+    opacity: .115;
+  }
+  .directions::after { transform: none; }
+}
+
+@media (min-width: 48rem) {
+  .hero-inner::before {
+    --flower: url("./images/decor/flowering-v2/01-main-branch.webp");
+    content: "";
+    inset: 2.35rem auto auto -1rem;
+    width: min(41vw, 36rem);
+    height: min(34vw, 26rem);
+    opacity: .21;
+    transform: rotate(-7deg);
+  }
+  #menu > .section-heading::after {
+    inset-inline: auto 3%;
+    inset-block-end: 0;
+    width: min(39%, 22rem);
+    height: clamp(5rem, 12vw, 10.5rem);
+    opacity: .72;
+    transform: rotate(-5deg);
+  }
+  .menu-more-wrap::after { inset-inline-start: calc(50% + 9rem); }
+  .menu-more-wrap:has(> #menu-collapse:not([hidden]))::after {
+    inset-inline-start: calc(50% + 11rem);
+  }
+  .about::after { content: none; }
+  .about-copy::after {
+    inset: calc(100% + .1rem) auto auto 9%;
+    width: min(85%, 23rem);
+    height: clamp(3.4rem, 6.5vw, 6rem);
+    background-image: url("./images/decor/flowering-v2/02-flowering-branch.webp"), url("./images/decor/flowering-v2/07-petals.webp");
+    background-position: left bottom, 70% 30%;
+    background-size: auto 100%, auto 71%;
+    opacity: .51;
+  }
+  .about::before { inset-inline-end: 57%; }
+}
+
+@media (min-width: 70rem) {
+  /* Two transitions use the spacing already present at the section boundaries. */
+  .hero:has(+ .announcements:not([hidden])) .hero-inner::after {
+    inset-block-end: -1.65rem;
+    inset-inline-end: 2.25%;
+    width: 19rem;
+    height: min(6.35vw, 5.95rem);
+    transform: rotate(-5deg);
+    opacity: .7;
+  }
+  .promo-heading::after { inset-inline-end: 1.85rem; }
+  .announcements::after { inset-inline-start: 4.3rem; }
+
+  #showcase::before {
+    inset-block-start: 10%;
+    inset-inline-start: -1.55rem;
+    width: 31rem;
+    height: 19rem;
+    opacity: .23;
+  }
+
+  #menu > .section-heading::after {
+    inset-inline: clamp(8.4rem, 10vw, 10rem) auto;
+    inset-block-end: .25rem;
+    opacity: .52;
+  }
+  #menu::before {
+    inset-block-start: 7rem;
+    width: clamp(26rem, 35vw, 34rem);
+    height: clamp(15rem, 18vw, 19rem);
+    opacity: .4;
+  }
+  #menu::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    inset: auto auto 0 0;
+    width: clamp(21rem, 28vw, 30rem);
+    height: 17rem;
+    background: url("./images/decor/flowering-v2/10-soft-branch.webp") left bottom / contain no-repeat;
+    transform: scaleX(-1);
+    opacity: .26;
+  }
+
+  .about::before {
+    inset-inline-end: 61%;
+    width: min(41%, 30rem);
+    height: clamp(11rem, 14vw, 14rem);
+    transform: rotate(-9deg);
+    opacity: .45;
+  }
+  #menu:not([hidden]) + .about::before {
+    inset-block-start: -2.05rem;
+  }
+}

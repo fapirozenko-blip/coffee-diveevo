@@ -1,0 +1,153 @@
+/* The composition layer is optional. The preceding stylesheets retain the previous placements. */
+.announcements::after {
+  inset: auto 1rem 100% auto;
+  width: 5rem;
+  height: 2.65rem;
+  opacity: .32;
+}
+
+.showcase-tools::before {
+  opacity: .73;
+}
+
+.about-copy::after {
+  background-image: url("./images/decor/flowering-v2/02-flowering-branch.webp");
+  background-position: left center;
+  background-size: auto 100%;
+}
+
+@media (max-width: 47.99rem) {
+  .announcements::after { content: none; }
+  .about::after {
+    background-image: url("./images/decor/flowering-v2/02-flowering-branch.webp");
+    background-size: contain;
+  }
+}
+
+@media (min-width: 48rem) {
+  .announcements::after {
+    inset: .2rem 31% auto auto;
+    width: 6.2rem;
+    height: 3.3rem;
+  }
+  .menu-more-wrap::after {
+    opacity: .59;
+  }
+}
+
+@media (min-width: 70rem) {
+  /* Move the larger gestures into existing section spacings, leaving the cards in the foreground. */
+  .hero:has(+ .announcements:not([hidden])) .hero-inner::after {
+    inset-block-end: -4.6rem;
+    inset-inline-end: 24%;
+    width: 22rem;
+    height: min(10vw, 8.65rem);
+    transform: rotate(12deg);
+    opacity: .41;
+  }
+  .promo-heading::after {
+    inset-inline-end: .5rem;
+    transform: rotate(8deg);
+  }
+  .announcements::after {
+    inset: auto calc(100% + .2rem) 29% auto;
+    width: min(7.25rem, max(2rem, calc((100vw - 75rem) / 2 - .45rem)));
+    height: 3.3rem;
+    opacity: .46;
+  }
+
+  .announcements:not([hidden]) + #showcase::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    inset: -.9rem 23% auto auto;
+    width: min(30%, 24rem);
+    height: 9.5rem;
+    background: url("./images/decor/flowering-v2/10-soft-branch.webp") center / contain no-repeat;
+    transform: rotate(-13deg) scaleX(-1);
+    opacity: .24;
+  }
+  #showcase::before {
+    inset-block-start: 11%;
+    inset-inline-start: -1.05rem;
+    opacity: .19;
+  }
+  .showcase-tools::before { inset-inline-end: calc(100% + 1rem); }
+
+  #menu > .section-heading::after {
+    inset-inline: auto 7%;
+    inset-block-end: .65rem;
+    width: min(36%, 24rem);
+    transform: rotate(8deg);
+    opacity: .55;
+  }
+  #menu::before {
+    inset-block-start: clamp(17rem, 28%, 28rem);
+    inset-inline-end: 0;
+    width: clamp(21rem, 28vw, 29rem);
+    opacity: .36;
+  }
+  #menu::after {
+    inset-block: 51% auto;
+    width: clamp(17rem, 23vw, 24rem);
+    height: 15rem;
+    opacity: .22;
+  }
+  #menu:not(:has(.menu-grid > .menu-card:nth-child(4)))::before,
+  #menu:not(:has(.menu-grid > .menu-card:nth-child(4)))::after { content: none; }
+
+  .about::before {
+    inset-inline: 6% auto;
+    width: min(39%, 28rem);
+    transform: rotate(6deg);
+    opacity: .40;
+  }
+  #menu:not([hidden]) + .about::before {
+    inset-block-start: -2.85rem;
+  }
+  .about-copy::after {
+    inset-inline-start: 38%;
+    width: 52%;
+    height: 4.35rem;
+    transform: rotate(-9deg);
+    opacity: .47;
+  }
+  .about:not([hidden]) + .contact-section::before {
+    inset-block-start: -2.9rem;
+    inset-inline-end: 4%;
+    height: 12rem;
+    transform: rotate(11deg);
+    opacity: .32;
+  }
+  .contact-section > .shell::before {
+    inset-inline-start: .1rem;
+    opacity: .20;
+  }
+
+  /* Small foreground details touch only the end of the fixed display titles. */
+  #showcase-title, #menu-title { position: relative; }
+  #showcase-title::after, #menu-title::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    pointer-events: none;
+    background: var(--title-detail) center / contain no-repeat;
+  }
+  #showcase-title::after {
+    --title-detail: url("./images/decor/flowering-v2/03-small-sprig.webp");
+    inset: 30% auto auto calc(100% - 2.35rem);
+    width: 5.65rem;
+    aspect-ratio: 371 / 224;
+    transform: rotate(-14deg);
+    opacity: .69;
+  }
+  #menu-title::after {
+    --title-detail: url("./images/decor/flowering-v2/12-floral-corner.webp");
+    inset: 16% auto auto calc(100% - 1.2rem);
+    width: 8.125rem;
+    aspect-ratio: 411 / 221;
+    transform: rotate(7deg);
+    opacity: .56;
+  }
+}

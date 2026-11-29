@@ -538,6 +538,14 @@ function setupShowcaseScrolling() {
   updateControls();
 }
 
+function revealMenuOption(track, button) {
+  if (!button) return;
+  const viewport = track.getBoundingClientRect();
+  const item = button.getBoundingClientRect();
+  if (item.left < viewport.left) track.scrollLeft += item.left - viewport.left;
+  else if (item.right > viewport.right) track.scrollLeft += item.right - viewport.right;
+}
+
 function renderButtons(container, options, selected, onSelect) {
   const focusedValue = container.contains(document.activeElement) ? document.activeElement.dataset.value : null;
   container.replaceChildren(...options.map(({ label, value }) => {
@@ -545,7 +553,9 @@ function renderButtons(container, options, selected, onSelect) {
     button.type = "button";
     button.dataset.value = value;
     button.setAttribute("aria-pressed", String(value === selected));
+    button.addEventListener("focus", () => revealMenuOption(container, button));
     button.addEventListener("click", () => {
+      revealMenuOption(container, button);
       onSelect(value);
       for (const option of container.children) option.setAttribute("aria-pressed", String(option === button));
       renderMenuItems();
@@ -566,14 +576,6 @@ function setupCategoryScrolling() {
   const next = $("category-next");
   const desktopInput = matchMedia("(hover: hover) and (pointer: fine)");
 
-  function reveal(button) {
-    if (!button) return;
-    const viewport = track.getBoundingClientRect();
-    const item = button.getBoundingClientRect();
-    if (item.left < viewport.left) track.scrollLeft += item.left - viewport.left;
-    else if (item.right > viewport.right) track.scrollLeft += item.right - viewport.right;
-  }
-
   function updateArrows() {
     // Compare with the full row so arrows never create the overflow that keeps them visible.
     const active = track.querySelector('[aria-pressed="true"]');
@@ -583,7 +585,7 @@ function setupCategoryScrolling() {
     arrows.hidden = !showArrows;
     if (visibilityChanged) {
       if (!showArrows && arrows.contains(focused)) active?.focus({ preventScroll: true });
-      reveal(active);
+      revealMenuOption(track, active);
     }
     previous.setAttribute("aria-disabled", String(track.scrollLeft <= 1));
     next.setAttribute("aria-disabled", String(track.scrollLeft >= track.scrollWidth - track.clientWidth - 1));
@@ -596,9 +598,6 @@ function setupCategoryScrolling() {
       track.scrollBy({ left: direction * track.clientWidth * .8, behavior });
     });
   }
-  for (const event of ["click", "focusin"]) {
-    track.addEventListener(event, (interaction) => reveal(interaction.target.closest("button")));
-  }
   track.addEventListener("scroll", updateArrows, { passive: true });
   desktopInput.addEventListener("change", updateArrows);
   document.fonts?.addEventListener("loadingdone", updateArrows);
@@ -606,7 +605,7 @@ function setupCategoryScrolling() {
   else window.addEventListener("resize", updateArrows);
   new MutationObserver(() => {
     updateArrows();
-    reveal(track.querySelector('[aria-pressed="true"]'));
+    revealMenuOption(track, track.querySelector('[aria-pressed="true"]'));
   }).observe(track, { childList: true });
 }
 
@@ -637,7 +636,7 @@ function renderMenu() {
     selectedCategory, (value) => { selectedCategory = value; renderTagFilters(); });
 
   if (!$("menu-search")) {
-    const search = node("input", "menu-search"); search.id = "menu-search"; search.type = "search"; search.placeholder = "Найти блюдо или напиток"; search.setAttribute("aria-label", "Поиск по меню"); search.addEventListener("input", () => { searchText = key(search.value); renderMenuItems(); }); $("category-row").before(search);
+    const search = node("input", "menu-search"); search.id = "menu-search"; search.type = "search"; search.placeholder = "Поиск по меню"; search.setAttribute("aria-label", "Поиск по меню"); search.addEventListener("input", () => { searchText = key(search.value); renderMenuItems(); }); $("category-row").before(search);
   }
   renderTagFilters();
   renderMenuItems();
@@ -733,11 +732,12 @@ function renderMenuItems(keepLimit = false) {
   if (!menuOverflowObserver) refreshMenuOverflow();
   const emptyText = menu.length ? "По этим фильтрам ничего не найдено." : "Меню обновляется.";
   $("empty-menu").hidden = visible.length > 0;
+  $("menu-reset").hidden = visible.length > 0 || !menu.length || !(searchText || selectedCategory || selectedTag !== filters[0]);
   $("menu-more-wrap").hidden = visible.length <= 6;
   $("menu-more").hidden = visible.length <= menuLimit;
   $("menu-more").textContent = `Показать ещё (${Math.min(6, Math.max(0, visible.length-menuLimit))})`;
   $("menu-collapse").hidden = menuLimit <= 6;
-  $("empty-menu").textContent = emptyText;
+  $("empty-menu-text").textContent = emptyText;
   $("menu-count").textContent = visible.length ? `Позиций в меню: ${visible.length}` : emptyText;
 }
 
@@ -1329,4 +1329,13 @@ $("menu-collapse")?.addEventListener("click", () => {
   renderMenuItems();
   $("menu-title").focus({ preventScroll: true });
   $("menu").scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+});
+$("menu-reset").addEventListener("click", () => {
+  searchText = selectedCategory = "";
+  selectedTag = filters[0];
+  $("menu-search").value = "";
+  renderMenu();
+  $("categories").scrollLeft = 0;
+  $("filters").scrollLeft = 0;
+  $("menu-title").focus();
 });

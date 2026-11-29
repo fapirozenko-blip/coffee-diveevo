@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 260" fill="none">
+  <defs>
+    <linearGradient id="leaf" x2=".85" y2="1">
+      <stop stop-color="#F8F5EF"/><stop offset=".56" stop-color="#EAE0D2"/><stop offset="1" stop-color="#777D5D" stop-opacity=".48"/>
+    </linearGradient>
+    <radialGradient id="berry" cx=".31" cy=".29" r=".79">
+      <stop stop-color="#EAE0D2"/><stop offset=".44" stop-color="#C99888"/><stop offset="1" stop-color="#79533B"/>
+    </radialGradient>
+    <filter id="relief" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="1" dy="2" stdDeviation="2" flood-color="#302923" flood-opacity=".2"/></filter>
+  </defs>
+  <g filter="url(#relief)">
+    <g fill="url(#leaf)" stroke="#777D5D" stroke-width="1.1" stroke-linejoin="round">
+      <path d="M69 166C53 145 28 152 9 126c7 1 14-1 22 0 21 2 38 15 38 40Z"/>
+      <path d="M83 140c19-20 41-19 63-28-6 8-9 17-20 24-13 8-29 11-43 4Z"/>
+      <path d="M99 107C77 91 83 69 61 47c11 4 25 11 33 22 9 11 12 26 5 38Z"/>
+      <path d="M111 83c10-20 29-26 55-31-7 13-24 33-55 31Z"/>
+      <path d="M123 58c-9-18-2-36 18-49-2 12 1 31-18 49Z"/>
+      <path d="M50 202c14-18 39-23 62-17-18 16-43 24-62 17Z"/>
+    </g>
+    <g stroke="#777D5D" stroke-linecap="round" stroke-linejoin="round">
+      <path stroke-width="1.65" d="M25 247C43 225 45 209 56 188s25-39 36-63c12-26 18-54 42-103"/>
+      <path stroke-width=".85" d="M67 167c-10-17-28-24-48-34m65 8c17 1 35-8 52-21m-36-12c-1-18-11-40-31-54m43 29c16-9 31-15 45-25m-34 0c4-14 7-26 14-39M50 202c15-2 29-10 49-14"/>
+      <path stroke-width=".58" opacity=".66" d="M38 142l-6-10m14 14-11 2m19 4-4-12m53-2 9 2m2-7 8 1m-1-5 4-7m-42-52 9 2m-5 8-1-8m10 19 6-9m21-5 9 1m2-7 4-9m-9-21-3-7m-48 160 3-8m-17 14 14 2"/>
+      <path stroke-width=".9" d="M74 160c14 0 21 7 25 14m-20-23 20 8m3-54c13-3 22 1 29 8m-29-10 15-8"/>
+    </g>
+    <g fill="url(#berry)" stroke="#79533B" stroke-width=".65">
+      <path d="M90 158c1-6 8-9 12-4 5 4 2 12-4 13-5 0-9-4-8-9Z"/>
+      <path d="M101 166c5-5 11-2 12 4 1 5-4 10-9 8-5-1-7-8-3-12Z"/>
+      <path d="M87 171c2-4 7-6 11-3 5 4 2 11-3 13-6 1-11-5-8-10Z"/>
+      <path d="M113 95c-2-4 1-8 5-8 5-1 8 4 6 8-2 5-9 5-11 0Z"/>
+      <path d="M122 109c4-4 10-3 12 2 2 5-3 11-8 10-5-1-8-8-4-12Z"/>
+    </g>
+    <path d="M93 158c1-2 2-3 4-3m7 13 3-1m-16 5c1-2 2-2 3-2m22-79 2-1m7 21 3-1" stroke="#F8F5EF" stroke-opacity=".76" stroke-width=".95" stroke-linecap="round"/>
+  </g>
+</svg>

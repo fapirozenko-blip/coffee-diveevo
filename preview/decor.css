@@ -1,0 +1,157 @@
+/* Decorative backgrounds are outside the document flow. Disable this sheet to remove them. */
+:root {
+  --decor-botanical: url("./images/decor/supplied/botanical.svg");
+  --decor-branch: url("./images/decor/supplied/coffee-branch.svg");
+  --decor-blossom: url("./images/decor/supplied/blossom.svg");
+  --decor-beans: url("./images/decor/supplied/beans.svg");
+  --decor-aroma: url("./images/decor/supplied/aroma.svg");
+}
+
+.hero-inner, .announcements, .promo-heading, #showcase, .showcase-tools,
+#menu, #menu > .section-heading, .menu-more-wrap, .menu-grid,
+.about, .contact-section > .shell, .directions {
+  position: relative;
+}
+
+.hero-inner::before, .hero-inner::after, .promo-heading::after, .announcements::after,
+.showcase-tools::before, #menu > .section-heading::after,
+.menu-more-wrap::before, .menu-more-wrap::after, .menu-grid::after,
+.about::before, .about::after, .contact-section > .shell::before,
+.contact-section > .shell::after, .directions::after {
+  position: absolute;
+  pointer-events: none;
+  background: var(--decor-image) center / contain no-repeat;
+}
+
+.hero-inner::before, .hero-inner::after, .promo-heading::after, .announcements::after,
+.showcase-tools::before, #menu > .section-heading::after,
+.menu-more-wrap::before, .menu-more-wrap::after,
+.menu-grid:has(> .menu-card):has(~ .menu-more-wrap[hidden])::after,
+.about::before, .about::after, .contact-section > .shell::before,
+.contact-section > .shell::after, .directions::after {
+  content: "";
+}
+
+.hero-inner::before, .hero-inner::after {
+  inset-block-end: 0;
+  width: clamp(4.5rem, 18vw, 14rem);
+  height: clamp(1.55rem, 4.5vw, 4rem);
+}
+.hero-inner::before { --decor-image: var(--decor-aroma); inset-inline-start: 9%; opacity: .55; }
+.hero-inner::after { --decor-image: var(--decor-branch); inset-inline-end: 8%; opacity: .72; }
+
+.promo-heading::after {
+  --decor-image: var(--decor-blossom);
+  inset: auto .35rem 100% auto;
+  width: 4rem;
+  height: 2.45rem;
+  opacity: .8;
+}
+.announcements::after {
+  --decor-image: var(--decor-aroma);
+  inset: calc(100% + .5rem) auto auto .15rem;
+  width: clamp(5.5rem, 13vw, 10rem);
+  height: clamp(2rem, 4.5vw, 4rem);
+  opacity: .5;
+}
+
+.showcase-tools::before {
+  --decor-image: var(--decor-beans);
+  inset-inline-end: calc(100% + .25rem);
+  inset-block-end: -.15rem;
+  width: 3.9rem;
+  height: 2.7rem;
+  opacity: .62;
+}
+
+#menu > .section-heading::after {
+  --decor-image: var(--decor-branch);
+  inset-inline-end: .5rem;
+  inset-block-end: 0;
+  width: clamp(5rem, 17vw, 14rem);
+  height: clamp(2.8rem, 7vw, 6.5rem);
+  opacity: .68;
+}
+
+.menu-more-wrap::before, .menu-more-wrap::after, .menu-grid::after {
+  inset-block-start: calc(100% + .18rem);
+  width: clamp(3.8rem, 11vw, 9rem);
+  height: clamp(1.9rem, 4vw, 3rem);
+  opacity: .55;
+}
+.menu-more-wrap::before, .menu-grid::after { --decor-image: var(--decor-aroma); inset-inline-start: 11%; }
+.menu-more-wrap::after { --decor-image: var(--decor-beans); inset-inline-end: 11%; }
+
+.about::before, .about::after, .contact-section > .shell::before, .contact-section > .shell::after {
+  width: clamp(4.4rem, 15vw, 16rem);
+  height: clamp(2.35rem, 5.5vw, 5.7rem);
+  opacity: .66;
+}
+.about::before { --decor-image: var(--decor-botanical); inset: 0 .25rem auto auto; }
+.about::after { --decor-image: var(--decor-branch); inset: auto auto 0 .25rem; }
+.contact-section > .shell::before { --decor-image: var(--decor-botanical); inset: 0 .25rem auto auto; }
+.contact-section > .shell::after { --decor-image: var(--decor-botanical); inset: auto auto 0 .25rem; }
+.contact-section > .shell::before, .contact-section > .shell::after, .directions::after {
+  opacity: .49;
+  filter: saturate(.67);
+}
+.directions::after {
+  --decor-image: var(--decor-aroma);
+  inset: calc(100% + .18rem) .9rem auto auto;
+  width: 5rem;
+  height: 1.9rem;
+  opacity: .53;
+}
+
+@media (max-width: 32rem) {
+  .showcase-tools::before { inset-inline: calc(100% + .25rem) auto; }
+}
+
+@media (min-width: 48rem) {
+  .promo-heading::after {
+    inset-block: -2.65rem 0;
+    width: clamp(10rem, 19vw, 18rem);
+    height: auto;
+    background-size: 100% auto;
+  }
+  .showcase-tools::before { width: 5.5rem; height: 3.6rem; }
+  .footer .shell { position: relative; }
+  .footer .shell::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    background: url("./images/decor/aroma-ribbons.svg") center / contain no-repeat;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    width: clamp(10rem, 19vw, 17rem);
+    aspect-ratio: 318 / 68;
+    transform: translate(-50%, -50%);
+    opacity: .68;
+  }
+}
+
+@media (min-width: 70rem) {
+  :root { --decor-gutter: max(2.5rem, calc((100vw - 75rem) / 2)); }
+  .hero::before, #showcase::before, #menu::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    width: calc(var(--decor-gutter) - .5rem);
+    height: 17rem;
+    background: var(--decor-botanical) left center / 20rem auto no-repeat;
+    opacity: .6;
+  }
+  .hero { position: relative; }
+  .hero::before { inset: 22% auto auto 0; background-position: 18% center; }
+  #showcase::before { inset: 18% 100% auto auto; background-position: 22% center; }
+  #menu::before { inset: 13% 0 auto auto; background-position: 65% center; }
+  .hero-inner::before { background-size: 100% auto; }
+  .hero-inner::after { background-size: 75% auto; }
+  .about::before, .about::after, .contact-section > .shell::before, .contact-section > .shell::after {
+    width: 18rem;
+    background-size: 100% auto;
+  }
+  .menu-more-wrap::before, .menu-more-wrap::after { inset-block-start: 0; }
+  .menu-more-wrap::before { inset-inline-start: auto; inset-inline-end: calc(50% + 11rem); }
+  .menu-more-wrap::after { inset-inline-end: auto; inset-inline-start: calc(50% + 11rem); }
+}

@@ -10,9 +10,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=Prata&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="./style.css?v=preview-contacts-finish-20261128-1">
+  <link rel="stylesheet" href="./style.css?v=preview-audit-fixes-20261129-1">
+  <link rel="stylesheet" href="./flowering.css">
+  <link rel="stylesheet" href="./flowering-refinement.css">
+  <link rel="stylesheet" href="./flowering-balance.css">
   <link rel="icon" type="image/png" href="./images/brand-mark.png">
-  <script src="./script.js?v=preview-contacts-20261128-1" defer></script>
+  <script src="./script.js?v=preview-audit-fixes-20261129-1" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">К содержанию</a>
@@ -83,7 +86,10 @@
       <div class="shell">
         <p class="sr-only" id="menu-count" role="status"></p>
         <div class="menu-grid" id="menu-grid"></div>
-        <p class="empty-menu" id="empty-menu" hidden></p>
+        <div class="empty-menu menu-empty-state" id="empty-menu" hidden>
+          <p id="empty-menu-text"></p>
+          <button type="button" class="button button-outline" id="menu-reset" hidden>Сбросить фильтры</button>
+        </div>
         <div class="menu-more-wrap" id="menu-more-wrap" hidden><button type="button" id="menu-more" class="button button-outline" aria-controls="menu-grid">Показать ещё</button><button type="button" id="menu-collapse" class="button button-outline" hidden>Свернуть меню ↑</button></div>
         <noscript><p class="empty-menu">Без JavaScript меню можно посмотреть в <a href="https://docs.google.com/spreadsheets/d/1xJno03epbyJtxuAWT6uYdtIqZ1eaveS4Z5aMZHIgGbk/edit#gid=101">Google Таблице</a>.</p></noscript>
       </div>

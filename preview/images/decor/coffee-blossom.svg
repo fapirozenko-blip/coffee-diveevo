@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 146 106" fill="none">
+  <defs>
+    <linearGradient id="petal" x2="1" y2="1"><stop stop-color="#F8F5EF"/><stop offset=".54" stop-color="#F8F5EF"/><stop offset="1" stop-color="#C99888" stop-opacity=".5"/></linearGradient>
+    <filter id="soft" x="-15%" y="-20%" width="135%" height="145%"><feDropShadow dx=".8" dy="1.6" stdDeviation="1.25" flood-color="#79533B" flood-opacity=".23"/></filter>
+  </defs>
+  <g filter="url(#soft)">
+    <g stroke="#777D5D" stroke-linecap="round">
+      <path d="M15 94c24-5 43-13 56-27m-29 18c21 1 41 2 61-8m-15 2c15-14 23-27 26-44"/>
+      <path d="M39 87C30 74 19 71 7 73c8 12 20 14 32 14Zm51-5c14 4 29 0 39-11-16-3-31 4-39 11Z" fill="#777D5D" fill-opacity=".22" stroke-width=".75"/>
+      <path d="M103 59c10-1 20-9 25-19-13 0-22 9-25 19Z" fill="#777D5D" fill-opacity=".16" stroke-width=".75"/>
+    </g>
+    <g fill="url(#petal)" stroke="#79533B" stroke-opacity=".53" stroke-width=".85" stroke-linejoin="round">
+      <path d="M66 50c-13-9-19-28-14-42 14 10 24 23 14 42Z"/>
+      <path d="M66 49C68 31 81 19 100 18c-5 15-16 31-34 31Z"/>
+      <path d="M67 50c17-7 34 1 45 15-18 6-35 1-45-15Z"/>
+      <path d="M66 51c14 11 13 32 2 45-10-15-15-33-2-45Z"/>
+      <path d="M65 50C57 66 42 71 24 68c7-15 24-26 41-18Z"/>
+      <path d="M114 36c-5-8-1-16 4-22 4 8 3 15-4 22Zm0 0c2-8 10-12 17-9-3 5-9 9-17 9Z"/>
+    </g>
+    <g stroke="#C99888" stroke-width=".7" stroke-linecap="round">
+      <path d="M64 46c-4-9-7-16-9-26m15 26c7-8 14-15 22-22m-21 27c11 3 19 6 28 11M66 56c2 9 3 18 2 29M61 53c-10 2-18 6-25 11"/>
+      <path d="M65 50l-4-7m5 7 5-7m-5 8 7 2m-8-2-2 7m1-7-7 2"/>
+    </g>
+    <g fill="#79533B" fill-opacity=".75"><circle cx="65.6" cy="50.5" r="1.8"/><circle cx="61" cy="43" r="1"/><circle cx="71" cy="43" r=".9"/><circle cx="73" cy="53" r="1"/><circle cx="63" cy="58" r=".9"/><circle cx="57" cy="53" r=".8"/></g>
+  </g>
+</svg>

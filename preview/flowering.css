@@ -1,0 +1,198 @@
+/* Flowering Coffee v2. Switch the stylesheet link back to decor.css to restore the previous experiment. */
+.hero, .announcements, #showcase, #menu, .about, .contact-section {
+  position: relative;
+  isolation: isolate;
+}
+.hero-inner, #hero-menu, .promo-heading, .showcase-tools,
+#menu > .section-heading, .menu-more-wrap, .about-copy,
+.contact-section > .shell, .directions {
+  position: relative;
+}
+
+.hero-inner::before, .hero-inner::after, #hero-menu::after,
+.promo-heading::after, .announcements::after, .showcase-tools::before,
+#showcase::before, #menu > .section-heading::after, #menu::before,
+.menu-more-wrap::before, .menu-more-wrap::after, .about::before,
+.about::after, .about-copy::after, .contact-section::before,
+.contact-section > .shell::before, .directions::after {
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  background: var(--flower) center / contain no-repeat;
+}
+
+.hero-inner::after, .promo-heading::after, .announcements::after,
+.showcase-tools::before, #menu > .section-heading::after,
+.about::before, .about::after, .contact-section > .shell::before,
+.directions::after,
+.menu-more-wrap:has(> #menu-more:not([hidden]))::before,
+.menu-more-wrap:has(> #menu-more:not([hidden]))::after {
+  content: "";
+}
+
+.hero-inner::after {
+  --flower: url("./images/decor/flowering-v2/02-flowering-branch.webp");
+  inset: auto 4% 0 auto;
+  width: clamp(5rem, 21vw, 18.75rem);
+  height: clamp(1.55rem, 5vw, 4.5rem);
+  opacity: .75;
+}
+.promo-heading::after {
+  --flower: url("./images/decor/flowering-v2/04-blossom.webp");
+  inset: auto .3rem 100% auto;
+  width: 4rem;
+  height: 2.4rem;
+  opacity: .85;
+}
+.announcements::after {
+  --flower: url("./images/decor/flowering-v2/07-petals.webp");
+  inset: calc(100% + .4rem) auto auto .3rem;
+  width: clamp(4rem, 10vw, 8.75rem);
+  height: clamp(1.5rem, 4vw, 3.8rem);
+  opacity: .55;
+}
+.showcase-tools::before {
+  --flower: url("./images/decor/flowering-v2/06-beans.webp");
+  inset: auto calc(100% + .3rem) 0 auto;
+  width: clamp(3.2rem, 9.75vw, 8.75rem);
+  height: clamp(2rem, 5vw, 4rem);
+  opacity: .8;
+}
+#menu > .section-heading::after {
+  --flower: url("./images/decor/flowering-v2/08-bud-branch.webp");
+  inset: auto .4rem 0 auto;
+  width: clamp(6rem, 23vw, 20.625rem);
+  height: clamp(2.5rem, 8vw, 7rem);
+  opacity: .75;
+}
+.menu-more-wrap::before {
+  --flower: url("./images/decor/flowering-v2/11-leaf-waves.webp");
+  inset: 50% auto auto 50%;
+  width: min(100%, 26.25rem);
+  height: clamp(3rem, 8vw, 7rem);
+  transform: translate(-50%, -50%);
+  opacity: .75;
+}
+.menu-more-wrap::after {
+  --flower: url("./images/decor/flowering-v2/06-beans.webp");
+  inset: 50% 0 auto auto;
+  width: clamp(2.15rem, 7.65vw, 6.875rem);
+  height: clamp(1.6rem, 3.5vw, 3.5rem);
+  transform: translateY(-50%);
+  opacity: .75;
+}
+.menu-more-wrap:has(> #menu-more:not([hidden])) > .button { position: relative; z-index: 1; background: var(--paper); }
+.menu-more-wrap:has(> #menu-more:not([hidden])) > .button:hover { background: var(--sand); }
+
+.about::before {
+  --flower: url("./images/decor/flowering-v2/12-floral-corner.webp");
+  inset: 0 0 auto auto;
+  width: clamp(5rem, 26.4vw, 23.75rem);
+  height: clamp(2.4rem, 9vw, 8rem);
+  opacity: .55;
+}
+.about::after {
+  --flower: url("./images/decor/flowering-v2/02-flowering-branch.webp");
+  inset: auto auto 0 0;
+  width: clamp(5rem, 21vw, 18.75rem);
+  height: clamp(2rem, 5.6vw, 5.2rem);
+  opacity: .35;
+}
+.contact-section > .shell::before {
+  --flower: url("./images/decor/flowering-v2/08-bud-branch.webp");
+  inset: 2rem auto auto 0;
+  width: clamp(8rem, 16vw, 14.375rem);
+  height: clamp(3rem, 8vw, 7rem);
+  opacity: .15;
+}
+.directions::after {
+  --flower: url("./images/decor/flowering-v2/03-small-sprig.webp");
+  inset: calc(100% + .2rem) .5rem auto auto;
+  width: clamp(3.8rem, 7.65vw, 6.875rem);
+  height: clamp(2rem, 4vw, 3.4rem);
+  opacity: .7;
+}
+
+@media (max-width: 32rem) {
+  .showcase-tools::before { inset-inline: calc(100% + .4rem) auto; }
+  .menu-more-wrap::after { inset-inline-end: -.1rem; }
+  .contact-section > .shell::before { inset-block-start: 3.05rem; }
+}
+@media (min-width: 48rem) {
+  .promo-heading::after {
+    inset: -3.3rem .5rem 0 auto;
+    width: clamp(9rem, 17.4vw, 15.625rem);
+    height: auto;
+  }
+  .menu-more-wrap::after { inset-inline: calc(50% + 12rem) auto; }
+  .about-copy::after {
+    --flower: url("./images/decor/flowering-v2/07-petals.webp");
+    content: "";
+    inset: calc(100% + .2rem) auto auto 52%;
+    width: 6.25rem;
+    height: 2.7rem;
+    opacity: .65;
+  }
+  .footer .shell { position: relative; }
+  .footer .shell::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    background: url("./images/decor/aroma-ribbons.svg") center / contain no-repeat;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    width: clamp(10rem, 19vw, 17rem);
+    aspect-ratio: 318 / 68;
+    transform: translate(-50%, -50%);
+    opacity: .68;
+  }
+}
+@media (min-width: 70rem) {
+  .about::before { inset-inline-end: 52%; }
+  .hero-inner::before {
+    --flower: url("./images/decor/flowering-v2/01-main-branch.webp");
+    content: "";
+    inset: 2.7rem auto auto -1.6rem;
+    width: min(39vw, 35rem);
+    height: min(34vw, 29rem);
+    opacity: .15;
+  }
+  #showcase::before {
+    --flower: url("./images/decor/flowering-v2/09-corner.webp");
+    content: "";
+    inset: 14% auto auto -1.6rem;
+    width: 27.5rem;
+    height: 19rem;
+    opacity: .25;
+  }
+  #menu::before {
+    --flower: url("./images/decor/flowering-v2/10-soft-branch.webp");
+    content: "";
+    inset: clamp(10rem, 14vw, 13rem) 0 auto auto;
+    width: 30rem;
+    height: 17rem;
+    opacity: .25;
+  }
+  .contact-section::before {
+    --flower: url("./images/decor/flowering-v2/09-corner.webp");
+    content: "";
+    inset: 0 0 auto auto;
+    width: 30rem;
+    height: clamp(8rem, 14vw, 12rem);
+    opacity: .4;
+  }
+}
+
+@media (min-width: 89rem) {
+  #hero-menu:not(:focus-visible)::after {
+    --flower: url("./images/decor/flowering-v2/03-small-sprig.webp");
+    content: "";
+    z-index: 2;
+    inset: calc(50% + 2.65rem) calc(100% - 13px) auto auto;
+    width: 7.5rem;
+    height: 4.5rem;
+    transform: translateY(-50%);
+    background-position: right center;
+    opacity: .85;
+  }
+}
