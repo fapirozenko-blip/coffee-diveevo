@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="yandex-route" viewBox="0 0 36 36">
+    <path fill="#E34C40" d="M18 3 C4 3 3 19 18 33 C33 19 32 3 18 3Z"/>
+    <circle fill="#FFFFFF" cx="18" cy="13" r="5"/>
+  </symbol>
+  <symbol id="gis-route" viewBox="0 0 36 36">
+    <rect fill="#65A344" x="2" y="2" width="32" height="32" rx="9"/>
+    <path fill="#FFFFFF" d="M8 16 L27 8 L19 28 L16 20Z"/>
+    <path fill="none" stroke="#CDE5B7" stroke-width="1.5" d="M16 20 L27 8"/>
+  </symbol>
+  <symbol id="google-route" viewBox="0 0 36 36">
+    <rect fill="#E8F0FE" x="2" y="2" width="32" height="32" rx="9"/>
+    <path fill="#4285F4" d="M18 6 C6 6 7 19 18 30 C29 19 30 6 18 6Z"/>
+    <circle fill="#FFFFFF" cx="18" cy="15" r="5"/>
+    <circle fill="#34A853" cx="18" cy="15" r="2.5"/>
+  </symbol>
+</svg>
