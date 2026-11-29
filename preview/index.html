@@ -1,23 +1,30 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-preview>
 <head>
   <meta name="robots" content="noindex,nofollow">
   <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://drive.google.com/thumbnail https://lh3.googleusercontent.com https://lh4.googleusercontent.com https://lh5.googleusercontent.com https://lh6.googleusercontent.com; connect-src https://docs.google.com https://*.googleusercontent.com; frame-src https://yandex.ru https://www.yandex.ru https://yandex.com https://www.yandex.com; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#F8F5EF">
   <meta name="description" content="Меню кофейни в Дивееве, часы работы, контакты и маршрут.">
   <title>Кофейня в Дивееве</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=Prata&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="./style.css?v=preview-audit-fixes-20261129-1">
+  <link id="site-fonts" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=Prata&amp;display=swap" rel="stylesheet" media="print">
+  <script src="./security.js"></script>
+  <link rel="stylesheet" href="./style.css?v=preview-data-20261129-1">
   <link rel="stylesheet" href="./flowering.css">
   <link rel="stylesheet" href="./flowering-refinement.css">
   <link rel="stylesheet" href="./flowering-balance.css">
   <link rel="icon" type="image/png" href="./images/brand-mark.png">
-  <script src="./script.js?v=preview-audit-fixes-20261129-1" defer></script>
+  <script id="site-script" src="./script.js?v=preview-security-20261129-1" defer></script>
 </head>
 <body>
+  <div class="startup-status" role="status">
+    <img src="./images/brand-mark.png" alt="" width="48" height="48">
+    <p>Загружаем меню и информацию о кофейне…</p>
+  </div>
   <a class="skip-link" href="#main">К содержанию</a>
   <header class="header" id="page-start" tabindex="-1">
     <div class="shell header-inner">
@@ -56,20 +63,20 @@
       <div class="section-heading">
         <div><p class="eyebrow">Сегодня в кофейне</p><h2 id="showcase-title">Витрина и блюдо дня</h2></div>
         <div class="showcase-tools">
-          <p class="data-note" id="showcase-note" hidden>Пример витрины</p>
           <div class="showcase-controls" id="showcase-controls" hidden>
             <button class="button button-outline" type="button" id="showcase-prev" aria-label="Пролистать витрину влево" aria-controls="showcase-grid"><span aria-hidden="true">←</span></button>
             <button class="button button-outline" type="button" id="showcase-next" aria-label="Пролистать витрину вправо" aria-controls="showcase-grid"><span aria-hidden="true">→</span></button>
           </div>
         </div>
       </div>
+      <p class="data-note" id="showcase-note" hidden></p>
       <div class="showcase-grid" id="showcase-grid" role="group" aria-label="Карточки витрины"></div>
     </section>
 
     <section class="menu-section section" id="menu" aria-labelledby="menu-title">
       <div class="shell section-heading">
         <div><p class="eyebrow">Кофе и еда</p><h2 id="menu-title" tabindex="-1">Меню</h2></div>
-        <p class="data-note" id="menu-note" hidden>Пример меню</p>
+        <p class="data-note" id="menu-note" hidden></p>
       </div>
       <div class="menu-controls">
         <div class="shell">
@@ -84,6 +91,7 @@
         </div>
       </div>
       <div class="shell">
+        <p class="empty-menu" id="menu-error" hidden>Не удалось загрузить меню. Попробуйте обновить страницу.</p>
         <p class="sr-only" id="menu-count" role="status"></p>
         <div class="menu-grid" id="menu-grid"></div>
         <div class="empty-menu menu-empty-state" id="empty-menu" hidden>
@@ -119,8 +127,8 @@
               <p class="muted" id="landmark" hidden></p>
             </div>
             <div id="hours-block" hidden>
-              <h3><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Часы работы <span class="data-note" id="hours-note" hidden>Пример графика</span></h3>
-              <div class="hours-panel"><dl class="hours" id="hours"></dl><p class="muted" id="special-hours" hidden></p></div>
+              <h3><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Часы работы</h3>
+              <div class="hours-panel"><dl class="hours" id="hours"></dl><p class="muted" id="special-hours" hidden></p><p class="muted" id="hours-note" hidden></p></div>
             </div>
             <div id="phone-block" hidden>
               <h3>Телефон</h3>

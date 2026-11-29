@@ -2,7 +2,10 @@
 
 const spreadsheetId = "1xJno03epbyJtxuAWT6uYdtIqZ1eaveS4Z5aMZHIgGbk";
 const spreadsheetBase = `https://docs.google.com/spreadsheets/d/${spreadsheetId}`;
-const cacheKey = `coffee-diveevo:${spreadsheetId}:v5`;
+const cacheKey = `coffee-diveevo:${spreadsheetId}:v6`;
+const previousCacheKey = `coffee-diveevo:${spreadsheetId}:v5`;
+const dayMs = 86400000;
+const maxAge = { prices: dayMs, promos: dayMs, regularHours: 7 * dayMs, specialHours: dayMs };
 const sheets = {
   menu: {
     name: "Меню",
@@ -11,7 +14,7 @@ const sheets = {
     required: ["Название", "Наличие"],
     important: ["Цена", "Объем", "Категория", "На витрине"]
   },
-  promos: { name: "Акции", gid: 103, columns: ["Заголовок", "Текст", "Активно", "Фото"], required: ["Заголовок", "Текст", "Активно"] },
+  promos: { name: "Акции", gid: 103, columns: ["Заголовок", "Текст", "Активно", "Фото", "Дата окончания"], required: ["Заголовок", "Текст", "Активно"] },
   settings: { name: "Настройки", gid: 104, columns: ["Параметр", "Значение"] },
   gallery: { name: "Галерея", gid: 201, columns: ["Фото", "Подпись", "Активно", "Порядок"], required: ["Фото", "Активно"] },
   amenities: { name: "Удобства", gid: 202, columns: ["Название", "Активно"] },
@@ -138,51 +141,57 @@ function node(tag, className, content) {
   return element;
 }
 
-function httpUrl(value) {
-  try {
-    const url = new URL(clean(value));
-    return ["https:", "http:"].includes(url.protocol) && !url.username && !url.password ? url : null;
-  } catch {
-    return null;
-  }
-}
-
-function serviceUrl(value, host, path) {
-  const url = httpUrl(value);
-  return url?.protocol === "https:" && !url.port && host.test(url.hostname) && path.test(url.pathname) ? url : null;
-}
-
-function imageUrl(value) {
-  const path = clean(value);
-  const localPath = /^\.\/images\/[\w.-]+\.(?:webp|svg|png)$/i;
-  if (localPath.test(path)) return new URL(path, document.baseURI);
-
-  const url = httpUrl(path);
-  if (url?.hostname === "fapirozenko-blip.github.io") {
-    const relativePath = url.pathname.replace(/^\/coffee-diveevo\/preview\//, "./");
-    if (localPath.test(relativePath)) return new URL(relativePath, document.baseURI);
-  }
-  return url;
-}
+const { image: imageUrl } = siteSecurity;
 
 function records(kind, rows) {
   return rows.map((row) => Object.fromEntries(sheets[kind].columns.map((label, index) => [label, clean(row[index])])));
 }
 
-function readCache() {
+function readCache(key, legacy = false) {
   try {
-    const saved = JSON.parse(localStorage.getItem(cacheKey));
-    return Object.fromEntries(Object.keys(sheets).filter((kind) => {
-      return Array.isArray(saved?.[kind]) && saved[kind].every((row) => Array.isArray(row) && row.every((value) => typeof value === "string"));
-    }).map((kind) => [kind, saved[kind]]));
+    const saved = JSON.parse(localStorage.getItem(key));
+    const valid = {};
+    for (const [kind, { columns }] of Object.entries(sheets)) {
+      const entry = saved?.[kind];
+      const rows = legacy ? entry : entry?.rows;
+      if (!Array.isArray(rows) || !rows.every((row) => Array.isArray(row) &&
+        (row.length === columns.length || (kind === "promos" && row.length === 4)) &&
+        row.every((value) => typeof value === "string"))) continue;
+      const fetchedAt = legacy ? null : entry.fetchedAt;
+      valid[kind] = {
+        rows,
+        fetchedAt: Number.isSafeInteger(fetchedAt) && fetchedAt > 0 && fetchedAt <= Date.now() ? fetchedAt : null
+      };
+    }
+    return valid;
   } catch {
     return {};
   }
 }
 
-const cachedRows = readCache();
-const rows = { ...starterRows, ...cachedRows };
-const demo = Object.fromEntries(Object.keys(sheets).map((kind) => [kind, !(kind in cachedRows)]));
+const sheetKinds = Object.keys(sheets);
+const cachedSheets = { ...readCache(previousCacheKey, true), ...readCache(cacheKey) };
+const rows = Object.fromEntries(sheetKinds.map((kind) => [kind, []]));
+const sheetState = Object.fromEntries(sheetKinds.map((kind) => [kind, "loading"]));
+const lastFetchDate = new Intl.DateTimeFormat("ru-RU", {
+  dateStyle: "short", timeStyle: "short", timeZone: "Europe/Moscow"
+});
+
+function cachedDate(kind) {
+  const date = cachedSheets[kind]?.fetchedAt;
+  return date ? `${lastFetchDate.format(date)} МСК` : "дата загрузки неизвестна";
+}
+
+function expiresAt(kind, age) {
+  const date = cachedSheets[kind]?.fetchedAt;
+  return date ? date + age : 0;
+}
+
+function showNote(id, text) {
+  const note = $(id);
+  note.textContent = text;
+  note.hidden = !text;
+}
 
 function parseCsv(text) {
   const csv = text.replace(/^\uFEFF/, "");
@@ -265,13 +274,20 @@ async function loadSheet(kind) {
   const { name, gid, columns, required = columns, important = [] } = sheets[kind];
   const text = await fetchSheetText("/export", { format: "csv", gid }, /^text\/csv\b/i);
   const [header, ...data] = parseCsv(text);
-  const labels = header.map(key);
+  const labels = header.map((label) => {
+    const name = key(label);
+    return kind === "promos" && name === key("Дата окончания (ГГГГ-ММ-ДД)") ? key("Дата окончания") : name;
+  });
   if (kind === "menu" && !labels.includes(key("На витрине"))) {
     const legacyIndex = labels.indexOf(key("Блюдо дня"));
     if (legacyIndex >= 0) labels[legacyIndex] = key("На витрине");
   }
   const missingRequired = required.filter((label) => !labels.includes(key(label)));
   if (missingRequired.length) throw new Error(`Отсутствуют обязательные столбцы: ${missingRequired.join(", ")}`);
+  if (columns.some((label) => labels.indexOf(key(label)) !== labels.lastIndexOf(key(label))) ||
+      data.some((row) => row.slice(header.length).some(clean))) {
+    throw new Error("Повреждена структура CSV");
+  }
   const missingImportant = important.filter((label) => !labels.includes(key(label)));
   if (missingImportant.length) console.warn(`Лист «${name}»: отсутствуют важные столбцы: ${missingImportant.join(", ")}`);
 
@@ -313,41 +329,62 @@ function isNumericPrice(value) {
   return /^(?:\d+|\d{1,3}(?:\s\d{3})+)(?:[.,]\d+)?$/.test(value.replace(currencySuffix, ""));
 }
 
+// Пустой массив означает отсутствие цены, null — непроверяемый формат или связь с объёмом.
+function menuPricing(item) {
+  const price = item["Цена"];
+  const volume = item["Объем"];
+  if (!price) return [];
+  const amounts = price.split(/\s*\/\s*/);
+  const sizes = volume.split(/\s*\/\s*/);
+  if (!amounts.every(isNumericPrice) || amounts.length !== sizes.length) return null;
+  if (amounts.length === 1) return [[volume, price]];
+  if (!sizes.every(Boolean)) return null;
+
+  // В записи «200 / 300 мл» конечная единица измерения относится ко всему списку.
+  const numericSize = /^\d+(?:[.,]\d+)?$/;
+  const sameUnit = sizes.slice(0, -1).every((size) => numericSize.test(size))
+    && /^(?:\d+(?:[.,]\d+)?)\s*(мл|л|г|кг|шт\.?)$/i.exec(sizes.at(-1));
+  return amounts.map((amount, i) => [
+    sameUnit && i < sizes.length - 1 ? `${sizes[i]} ${sameUnit[1]}` : sizes[i], amount
+  ]);
+}
+
 function reportMenuPrices(items) {
   for (const item of items) {
     const name = item["Название"];
     if (!name || !isYes(item["Наличие"])) continue;
-    const price = item["Цена"];
-    const prices = price.split(/\s*\/\s*/);
-    if (!price) {
+    if (!item["Цена"]) {
       console.warn(`Меню: отсутствует цена у позиции «${name}»`);
-    } else if (!prices.every(isNumericPrice)) {
-      console.warn(`Меню: нестандартный формат цены у позиции «${name}»`);
-    } else if (prices.length > 1) {
-      const volumes = item["Объем"].split(/\s*\/\s*/);
-      if (volumes.length !== prices.length || !volumes.every(Boolean)) {
-        console.warn(`Меню: число цен и объёмов не совпадает у позиции «${name}»`);
-      }
+    } else if (!menuPricing(item)) {
+      console.warn(`Меню: проверьте формат цены и соответствие объёмов у позиции «${name}»`);
     }
   }
 }
 
 function rubles(price) {
-  if (!price.split(/\s*\/\s*/).every(isNumericPrice) || currencySuffix.test(price)) return price;
-  return `${price} ₽`;
+  return currencySuffix.test(price) ? price : `${price} ₽`;
 }
 
 function addText(parent, tag, className, content) {
   if (content) parent.append(node(tag, className, content));
 }
 
+function galleryIcon(shape) {
+  const namespace = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(namespace, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(namespace, "path");
+  path.setAttribute("d", shape);
+  svg.append(path);
+  return svg;
+}
+
 function galleryArrow(direction, onClick) {
   const button = node("button", "gallery-arrow");
   button.type = "button";
   button.setAttribute("aria-label", direction < 0 ? "Предыдущее фото" : "Следующее фото");
-  button.innerHTML = direction < 0
-    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>'
-    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+  button.append(galleryIcon(direction < 0 ? "m15 18-6-6 6-6" : "m9 18 6-6-6-6"));
   button.addEventListener("click", () => onClick(direction));
   return button;
 }
@@ -395,7 +432,7 @@ function addImage(parent, url, alt, options = {}) {
       close.type = "button";
       close.className = "gallery-photo-close";
       close.setAttribute("aria-label", "Закрыть просмотр");
-      close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+      close.append(galleryIcon("M6 6l12 12M18 6L6 18"));
       close.addEventListener("click", () => dialog.close());
 
       let index = Math.max(0, photos.indexOf(image));
@@ -451,11 +488,33 @@ function addImage(parent, url, alt, options = {}) {
     });
   }
 }
+function promoEndsAt(promo) {
+  const value = promo["Дата окончания"];
+  if (!value) return Infinity;
+  if (!/^(?:\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4})$/.test(value)) return NaN;
+  const date = dateParts(value);
+  if (!Number.isFinite(dayCode(date, date.year))) return NaN;
+  // Акция действует до конца указанного дня по времени Дивеева (МСК, UTC+03:00).
+  return Date.UTC(date.year, date.month - 1, date.day, 21);
+}
+
 function renderPromos() {
   const announcements = $("announcements");
-  const active = records("promos", rows.promos).filter((promo) => isYes(promo["Активно"]) && (promo["Заголовок"] || promo["Текст"]));
+  const now = Date.now();
+  const current = expiresAt("promos", maxAge.promos) > now;
+  let note = "";
+  if (sheetState.promos === "unavailable") note = "Не удалось загрузить информацию об акциях.";
+  else if (!current) note = `Акции не подтверждены за последние 24 часа. Последняя загрузка: ${cachedDate("promos")}.`;
+  else if (sheetState.promos === "cached") note = `Акции не удалось обновить. Последняя загрузка: ${cachedDate("promos")}.`;
+  const active = current ? records("promos", rows.promos).filter((promo) => {
+    if (!isYes(promo["Активно"]) || !(promo["Заголовок"] || promo["Текст"])) return false;
+    const endsAt = promoEndsAt(promo);
+    if (Number.isNaN(endsAt)) console.warn(`Акции: проверьте дату окончания «${promo["Заголовок"]}»`);
+    return endsAt > now;
+  }) : [];
+  const status = note ? node("p", "data-note", note) : null;
   if (!active.length) {
-    announcements.replaceChildren();
+    announcements.replaceChildren(...(status ? [status] : []));
     return;
   }
   const grid = node("div", "promo-grid");
@@ -467,6 +526,7 @@ function renderPromos() {
   }));
   const heading = node("div", "promo-heading");
   heading.append(node("p", "eyebrow", "Особенное для вас"), node("h2", "promo-title", "Повод заглянуть к нам"));
+  if (status) heading.append(status);
   announcements.replaceChildren(heading, grid);
 }
 
@@ -477,8 +537,19 @@ function addCardMedia(card, item) {
   card.append(media);
 }
 
+function showMenuFreshness() {
+  let note = "";
+  if (cachedSheets.menu && expiresAt("menu", maxAge.prices) <= Date.now()) {
+    note = `Цены не подтверждены за последние 24 часа. Последняя загрузка: ${cachedDate("menu")}.`;
+  } else if (sheetState.menu === "cached") {
+    note = `Меню и цены не удалось обновить. Последняя загрузка: ${cachedDate("menu")}.`;
+  }
+  showNote("menu-note", note);
+  showNote("showcase-note", note);
+}
+
 function renderShowcase() {
-  $("showcase-note").hidden = !demo.menu;
+  const currentPrices = expiresAt("menu", maxAge.prices) > Date.now();
   $("showcase-grid").replaceChildren(...menu.filter((item) => item.featured).map((item) => {
     const card = node("article", "showcase-card");
     addCardMedia(card, item);
@@ -490,7 +561,9 @@ function renderShowcase() {
     addText(body, "p", "muted", item["Описание"]);
     const details = node("div", "showcase-card-details");
     addText(details, "p", "volume", item["Объем"]);
-    addText(details, "p", "price", rubles(item["Цена"]));
+    const pricing = currentPrices ? menuPricing(item) : [];
+    if (pricing?.length) addText(details, "p", "price", rubles(item["Цена"]));
+    if (pricing === null) addText(details, "p", "muted price-unconfirmed", "Уточняйте цену");
     if (details.childElementCount) body.append(details);
     card.append(body);
     return card;
@@ -631,7 +704,8 @@ function renderMenu() {
     if (category && !categories.has(category)) categories.set(category, item["Категория"]);
   }
   if (!categories.has(selectedCategory)) selectedCategory = "";
-  $("menu-note").hidden = !demo.menu;
+  showMenuFreshness();
+  $("category-row").closest(".menu-controls").hidden = !menu.length;
   renderButtons($("categories"), [{ value: "", label: "Все категории" }, ...Array.from(categories, ([value, label]) => ({ value, label }))],
     selectedCategory, (value) => { selectedCategory = value; renderTagFilters(); });
 
@@ -677,28 +751,22 @@ function renderMenuItems(keepLimit = false) {
   const visible = menu.filter((item) => (!searchText || key([item["Название"], item["Описание"], item["Категория"], ...item.tags].join(" ")).includes(searchText)) && (!selectedCategory || item.categoryKey === selectedCategory)
     && (selectedTag === filters[0] || item.tags.some((tag) => key(tag) === key(selectedTag))));
   menuOverflowObserver?.disconnect();
+  const currentPrices = expiresAt("menu", maxAge.prices) > Date.now();
   $("menu-grid").replaceChildren(...visible.slice(0,menuLimit).map((item, index) => {
     const card = node("article", "menu-card");
     addCardMedia(card, item);
     const body = node("div", "menu-card-body");
     addText(body, "h3", "", item["Название"]);
-    const price = item["Цена"];
     const volume = item["Объем"];
-    const prices = price.split(/\s*\/\s*/);
-    const volumes = volume.split(/\s*\/\s*/);
-    const pairPrices = prices.length > 1 && prices.length === volumes.length
-      && prices.every(isNumericPrice) && volumes.every(Boolean);
-    if (price || volume) {
-      const unit = volume.match(/(мл|г|л)$/i)?.[0];
+    const pricing = currentPrices ? menuPricing(item) : [];
+    if (pricing?.length || volume || pricing === null) {
       const variants = node("div", "price-variants");
-      const pairs = pairPrices ? prices.map((value, i) => {
-        const size = volumes[i];
-        return [unit && /\d$/.test(size) ? `${size} ${unit}` : size, value];
-      }) : [[volume, price]];
+      const pairs = pricing?.length ? pricing : [[volume, ""]];
       for (const [size, amount] of pairs) {
         const variant = node("div", "price-variant");
         addText(variant, "span", "volume", size);
-        addText(variant, "strong", "price", rubles(amount));
+        if (amount) addText(variant, "strong", "price", rubles(amount));
+        if (pricing === null) addText(variant, "span", "muted price-unconfirmed", "Уточняйте цену");
         variants.append(variant);
       }
       body.append(variants);
@@ -730,7 +798,13 @@ function renderMenuItems(keepLimit = false) {
   }));
   $("menu-grid").querySelectorAll(".item-tags, .menu-description").forEach((element) => menuOverflowObserver?.observe(element));
   if (!menuOverflowObserver) refreshMenuOverflow();
-  const emptyText = menu.length ? "По этим фильтрам ничего не найдено." : "Меню обновляется.";
+  let emptyText = "По этим фильтрам ничего не найдено.";
+  if (!menu.length) {
+    if (sheetState.menu === "loading") emptyText = "Загружаем меню…";
+    else if (sheetState.menu === "unavailable") emptyText = "Не удалось загрузить меню. Попробуйте обновить страницу.";
+    else if (sheetState.menu === "cached") emptyText = "В сохранённом меню нет доступных позиций.";
+    else emptyText = "Сейчас в меню нет доступных позиций. Загляните позже.";
+  }
   $("empty-menu").hidden = visible.length > 0;
   $("menu-reset").hidden = visible.length > 0 || !menu.length || !(searchText || selectedCategory || selectedTag !== filters[0]);
   $("menu-more-wrap").hidden = visible.length <= 6;
@@ -768,7 +842,7 @@ function renderIntroText() {
 }
 
 function renderAmenities() {
-  const amenities = demo.amenities ? splitList(settingOrDefault("Удобства")) : records("amenities",rows.amenities).filter(x=>isYes(x["Активно"])).map(x=>x["Название"]).filter(Boolean);
+  const amenities = sheetState.amenities === "unavailable" ? splitList(setting("Удобства")) : records("amenities",rows.amenities).filter(x=>isYes(x["Активно"])).map(x=>x["Название"]).filter(Boolean);
   document.querySelectorAll("[data-amenities]").forEach((list) => {
     list.replaceChildren(...amenities.map((text) => node("li", "", text)));
   });
@@ -776,13 +850,11 @@ function renderAmenities() {
 
 function gallerySheetPhotos() {
   const photos = new Map();
-  if (!demo.gallery) {
-    const active = records("gallery", rows.gallery).filter((item) => isYes(item["Активно"]));
-    active.sort((a, b) => Number(a["Порядок"]) - Number(b["Порядок"]));
-    for (const item of active) {
-      const url = imageUrl(item["Фото"]);
-      if (url) photos.set(url.href, { url, caption: item["Подпись"] || "Интерьер кофейни" });
-    }
+  const active = records("gallery", rows.gallery).filter((item) => isYes(item["Активно"]));
+  active.sort((a, b) => Number(a["Порядок"]) - Number(b["Порядок"]));
+  for (const item of active) {
+    const url = imageUrl(item["Фото"]);
+    if (url) photos.set(url.href, { url, caption: item["Подпись"] || "Интерьер кофейни" });
   }
   return photos;
 }
@@ -851,7 +923,7 @@ function renderGalleryPhotos() {
   if (!galleryNearViewport) return;
   const gallery = $("gallery");
   const images = gallerySheetPhotos();
-  if (demo.gallery) {
+  if (sheetState.gallery === "unavailable") {
     for (const [name, value] of settings) {
       if (!/^(фото интерьер[а-я]*|фото галереи|галерея)(?:[\s_-]*\d+)?$/.test(name)) continue;
       for (const part of value.split(/[\s;|]+|,(?=\s*https?:\/\/)/)) {
@@ -992,27 +1064,60 @@ function getStatus(now, weekdayHours, weekendHours, special) {
 }
 
 let schedule = { weekday: null, weekend: null, special: "" };
+let scheduleVerified = false;
 
 function updateStatus() {
-  const [state, label] = getStatus(new Date(), schedule.weekday, schedule.weekend, schedule.special);
+  const [state, label] = scheduleVerified
+    ? getStatus(new Date(), schedule.weekday, schedule.weekend, schedule.special)
+    : ["unknown", "График уточняется"];
   $("status").dataset.state = state;
-  $("status-text").textContent = demo.settings && state !== "unknown" ? `Пример · ${label}` : label;
+  $("status-text").textContent = label;
 }
 
 function renderHours() {
-  const weekdays = setting("Режим Пн-Пт");
-  const weekends = setting("Режим Сб-Вс");
-  const extra = records("exceptions", rows.exceptions).map((row) => {
+  const now = Date.now();
+  const regularCurrent = expiresAt("settings", maxAge.regularHours) > now;
+  const exceptionsCurrent = expiresAt("exceptions", maxAge.specialHours) > now;
+  const specialSettingCurrent = expiresAt("settings", maxAge.specialHours) > now;
+  const weekdays = regularCurrent ? setting("Режим Пн-Пт") : "";
+  const weekends = regularCurrent ? setting("Режим Сб-Вс") : "";
+  const specialSetting = setting("Особый режим");
+  let invalidDate = false;
+  const exceptions = exceptionsCurrent ? records("exceptions", rows.exceptions) : [];
+  const extra = exceptions.map((row) => {
     const date = row["Дата исключения (ГГГГ-ММ-ДД)"];
-    if (!/^(?:\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4})$/.test(date)) return "";
+    const closed = isYes(row["Закрыто весь день"]);
+    const opening = row["Открытие (ЧЧ:ММ)"];
+    const closing = row["Закрытие (ЧЧ:ММ)"];
+    // Пустые строки шаблона могут содержать FALSE в столбце флажка.
+    if (!(date || opening || closing || closed || row["Комментарий"])) return "";
     const parts = dateParts(date);
-    if (!Number.isFinite(dayCode(parts, parts.year))) return "";
-    if (isYes(row["Закрыто весь день"])) return `${date} закрыто`;
-    const hours = `${row["Открытие (ЧЧ:ММ)"]}-${row["Закрытие (ЧЧ:ММ)"]}`;
+    if (!/^(?:\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4})$/.test(date) ||
+        !Number.isFinite(dayCode(parts, parts.year))) {
+      invalidDate = true;
+      return "";
+    }
+    if (closed) return `${date} закрыто`;
+    const hours = `${opening}-${closing}`;
     return `${date} ${parseHours(hours)?.length ? hours : "часы уточняются"}`;
   }).filter(Boolean).join("; ");
-  const special = [extra,setting("Особый режим")].filter(Boolean).join("; ");
+  const special = [extra, specialSettingCurrent && specialSetting].filter(Boolean).join("; ");
   schedule = { weekday: parseHours(weekdays), weekend: parseHours(weekends), special };
+  const notes = [];
+  const sources = [
+    ["settings", "Обычные часы", regularCurrent, "7 дней"],
+    ["exceptions", "Особые часы", exceptionsCurrent, "24 часа"]
+  ];
+  if (specialSetting) sources.push(["settings", "Особые часы из настроек", specialSettingCurrent, "24 часа"]);
+  for (const [kind, label, current, period] of sources) {
+    if (sheetState[kind] === "unavailable") notes.push(`${label} недоступны.`);
+    else if (!current) notes.push(`${label} не подтверждены за последние ${period}. Последняя загрузка: ${cachedDate(kind)}.`);
+    else if (sheetState[kind] === "cached") notes.push(`${label} не удалось обновить. Последняя загрузка: ${cachedDate(kind)}.`);
+  }
+  if (invalidDate || (weekdays && !schedule.weekday) || (weekends && !schedule.weekend)) {
+    notes.push("В расписании есть неполные или некорректные данные.");
+  }
+  scheduleVerified = notes.length === 0;
   const hours = $("hours");
   hours.replaceChildren(...[["Пн–Пт", weekdays], ["Сб–Вс", weekends]].filter(([, value]) => value).map(([label, value]) => {
     const row = node("div", "hours-row");
@@ -1020,22 +1125,28 @@ function renderHours() {
     return row;
   }));
   hours.hidden = !(weekdays || weekends);
-  $("hours-block").hidden = !(weekdays || weekends || special);
-  $("hours-note").hidden = !demo.settings;
+  $("hours-block").hidden = !(weekdays || weekends || special || notes.length);
+  showNote("hours-note", notes.length ? `${notes.join(" ")} Уточняйте график перед визитом.` : "");
   $("special-hours").hidden = !special;
   $("special-hours").textContent = special ? `Особый режим · ${special}` : "";
   updateStatus();
+}
+
+function setExternalLink(anchor, url) {
+  anchor.href = url.href;
+  anchor.target = "_blank";
+  anchor.rel = "noopener noreferrer";
 }
 
 function link(id, url) {
   const anchor = $(id);
   anchor.hidden = !url;
   if (url) {
-    anchor.href = url.href;
-    anchor.target = "_blank";
-    anchor.rel = "noopener noreferrer";
+    setExternalLink(anchor, url);
   } else {
     anchor.removeAttribute("href");
+    anchor.removeAttribute("target");
+    anchor.removeAttribute("rel");
   }
 }
 
@@ -1061,15 +1172,14 @@ function renderContacts() {
   else $("phone").removeAttribute("href");
 
   const socialLinks = [
-    ["telegram", "Telegram", /^(?:www\.)?(?:t\.me|telegram\.me)$/, "Телеграм"],
-    ["vk", "VK", /^(?:www\.|m\.)?vk\.(?:com|ru)$/, "ВКонтакте"],
-    ["instagram", "Instagram", /^(?:www\.)?instagram\.com$/],
-    ["max", "MAX", /^(?:www\.)?max\.ru$/]
+    ["telegram", "Telegram", "Телеграм"],
+    ["vk", "VK", "ВКонтакте"],
+    ["instagram", "Instagram"],
+    ["max", "MAX"]
   ];
-  for (const [id, label, host, ...aliases] of socialLinks) {
-    const path = id === "max" ? /^\/(?:[^/]|$)/ : /^\/[^/]/;
+  for (const [id, label, ...aliases] of socialLinks) {
     const url = settingEnabled(`Показывать кнопку ${label}`)
-      ? serviceUrl(setting(label, `Ссылка ${label}`, `Ссылка на ${label}`, ...aliases), host, path)
+      ? siteSecurity.social(id, setting(label, `Ссылка ${label}`, `Ссылка на ${label}`, ...aliases))
       : null;
     link(id, url);
   }
@@ -1080,16 +1190,15 @@ function renderContacts() {
   for(const [name,value] of settings){
     const match=name.match(/^(?:контакт|соцсеть|канал)\s*:\s*(.+)$/);
     if(!match||!value)continue;
-    const url=httpUrl(value);
-    const el=node(url?"a":"span",url?"button button-outline":"custom-contact",match[1]+(url?"":": "+value));
-    if(url){el.href=url.href;el.target="_blank";el.rel="noopener noreferrer";}
+    const url = siteSecurity.contact(value);
+    if (!url && /^(?:[\w+.-]+:|[\\/]{2}|www\.)/i.test(value)) continue;
+    const el = node(url ? "a" : "span", url ? "button button-outline" : "custom-contact", match[1] + (url ? "" : ": " + value));
+    if (url) setExternalLink(el, url);
     customContacts.append(el);
   }
   customContacts.hidden = !customContacts.childElementCount;
 
-  const yandexHost = /^(?:www\.)?yandex\.(?:ru|com)$/;
-  let route = serviceUrl(setting("Ссылка Яндекс Карты", "Маршрут в Яндекс Картах", "Ссылка на Яндекс Карты", "Яндекс Карты", "Яндекс маршрут", "Ссылка на маршрут", "Маршрут Яндекс", "Ссылка Яндекс", "Ссылка на Яндекс Маршрут"),
-    yandexHost, /^\/maps(?:\/|$)/);
+  let route = siteSecurity.map("yandex", setting("Ссылка Яндекс Карты", "Маршрут в Яндекс Картах", "Ссылка на Яндекс Карты", "Яндекс Карты", "Яндекс маршрут", "Ссылка на маршрут", "Маршрут Яндекс", "Ссылка Яндекс", "Ссылка на Яндекс Маршрут"));
   const destination = route?.searchParams.get("rtext")?.split("~").filter(Boolean).at(-1);
   const point = coordinates(destination) || coordinates(setting("Координаты", "Координаты кофейни"))
     || coordinates([setting("Широта"), setting("Долгота")].join(";"));
@@ -1105,17 +1214,10 @@ function renderContacts() {
     route.searchParams.set("rtext", `~${routeAddress}`);
     route.searchParams.set("rtt", "mt");
   }
-  const gisCandidate = serviceUrl(setting("Ссылка 2ГИС", "Открыть в 2ГИС", "2ГИС", "Ссылка на 2ГИС", "2GIS"),
-    /^(?:(?:www\.)?2gis\.ru|go\.2gis\.com)$/, /^\/.+/);
+  const gisCandidate = siteSecurity.map("gis", setting("Ссылка 2ГИС", "Открыть в 2ГИС", "2ГИС", "Ссылка на 2ГИС", "2GIS"));
   const gisDestination = point ? `${point.lat}, ${point.lon}` : routeAddress;
   const gis = gisCandidate || (gisDestination ? new URL(`https://2gis.ru/search/${encodeURIComponent(gisDestination)}`) : null);
-  const googleSetting = setting("Ссылка Google Карты", "Ссылка на Google Карты");
-  const googleLegacy = serviceUrl(googleSetting, /^maps\.google\.com$/, /^\/$/);
-  let googleRoute = serviceUrl(googleSetting, /^(?:www\.)?google\.com$/, /^\/maps(?:\/|$)/)
-    || serviceUrl(googleSetting, /^maps\.app\.goo\.gl$/, /^\/[^/]+\/?$/);
-  if (!googleRoute && (googleLegacy?.searchParams.get("q") || googleLegacy?.searchParams.get("daddr"))) {
-    googleRoute = googleLegacy;
-  }
+  let googleRoute = siteSecurity.map("google", setting("Ссылка Google Карты", "Ссылка на Google Карты"));
   const googleDestination = point ? `${point.lat},${point.lon}` : routeAddress || destination;
   if (!googleRoute && googleDestination) {
     googleRoute = new URL("https://www.google.com/maps/dir/");
@@ -1139,8 +1241,7 @@ function renderContacts() {
   const mapNote = $("map-note");
   mapNote.hidden = !primaryRoute && (hasMapSettings || !(yandexEnabled || gisEnabled || googleEnabled));
   mapNote.textContent = primaryRoute ? "Выберите сервис, чтобы открыть маршрут." : "Точный адрес пока не указан.";
-  let embed = serviceUrl(setting("Виджет Яндекс Карт", "Миникарта Яндекс", "Карта iframe"),
-    yandexHost, /^\/map-widget\/v1\/?$/);
+  let embed = siteSecurity.map("yandexFrame", setting("Виджет Яндекс Карт", "Миникарта Яндекс", "Карта iframe"));
   if (!embed && (point || routeAddress || destination)) {
     embed = new URL("https://yandex.ru/map-widget/v1/");
     if (point) {
@@ -1157,6 +1258,8 @@ function renderContacts() {
     const frame = node("iframe");
     frame.title = "Кофейня на Яндекс Картах";
     frame.loading = "lazy";
+    frame.referrerPolicy = "no-referrer";
+    frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox");
     frame.src = embed.href;
     $("map").append(frame);
   }
@@ -1166,11 +1269,6 @@ function renderSettings() {
   settings = new Map(records("settings", rows.settings).map((row) => [key(row["Параметр"]), row["Значение"]]));
   $("preview-banner").hidden = !settingEnabled("Показывать полосу тестовой версии");
   renderIntroText();
-  if (demo.amenities) renderAmenities();
-  renderHeroPhotos();
-  if (demo.gallery) renderGalleryPhotos();
-  renderHours();
-  renderContacts();
 }
 
 var galleryTimer;
@@ -1264,11 +1362,6 @@ function renderMenuSections() {
   renderShowcase();
 }
 
-const renderers = {
-  menu: renderMenuSections, promos: renderPromos, settings: renderSettings,
-  gallery: () => { renderHeroPhotos(); renderGalleryPhotos(); },
-  amenities: renderAmenities, sections: null, exceptions: renderHours
-};
 observeGallery();
 if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
   const sectionMotion = new IntersectionObserver((entries) => {
@@ -1282,43 +1375,104 @@ if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: re
 }
 setupShowcaseScrolling();
 setupCategoryScrolling();
-renderMenuSections();
-renderPromos();
-renderSettings();
-if (!demo.amenities) renderAmenities();
-if (!demo.gallery) renderGalleryPhotos();
-applySections();
-window.setInterval(updateStatus, 15000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) updateStatus(); });
 
-let cacheTimer;
-function saveCachedRows() {
-  clearTimeout(cacheTimer);
-  cacheTimer = undefined;
+let cacheDirty = false;
+function saveCachedSheets() {
+  if (!cacheDirty) return;
   try {
-    localStorage.setItem(cacheKey, JSON.stringify(cachedRows));
+    const saved = readCache(cacheKey);
+    for (const [kind, sheet] of Object.entries(cachedSheets)) {
+      if (!saved[kind] || (sheet.fetchedAt ?? 0) > (saved[kind].fetchedAt ?? 0)) saved[kind] = sheet;
+    }
+    localStorage.setItem(cacheKey, JSON.stringify(saved));
+    cacheDirty = false;
   } catch {
     // Данные всё равно доступны в текущей вкладке.
   }
 }
-window.addEventListener("pagehide", () => {
-  if (cacheTimer !== undefined) saveCachedRows();
-});
+window.addEventListener("pagehide", saveCachedSheets);
 
-for (const [kind, render] of Object.entries(renderers)) {
-  loadSheet(kind).then((result) => {
+async function refreshSheet(kind) {
+  try {
+    const result = await loadSheet(kind);
     rows[kind] = result;
-    demo[kind] = false;
-    cachedRows[kind] = result;
-    clearTimeout(cacheTimer);
-    cacheTimer = window.setTimeout(saveCachedRows, 120);
-    render?.();
-    applySections();
-  }).catch((error) => {
+    sheetState[kind] = "fresh";
+    cachedSheets[kind] = { rows: result, fetchedAt: Date.now() };
+    cacheDirty = true;
+  } catch (error) {
+    const cached = cachedSheets[kind];
+    sheetState[kind] = cached ? "cached" : "unavailable";
+    if (cached) rows[kind] = cached.rows;
     console.warn(`Лист «${sheets[kind].name}» не обновился:`, error.message);
-  });
+  }
 }
 
+function expireMenuPrices() {
+  showMenuFreshness();
+  for (const price of document.querySelectorAll("#menu-grid .price, #menu-grid .price-unconfirmed, #showcase-grid .price, #showcase-grid .price-unconfirmed")) {
+    const group = price.parentElement;
+    price.remove();
+    if (group.childElementCount) continue;
+    const variants = group.parentElement;
+    group.remove();
+    if (variants.matches(".price-variants") && !variants.childElementCount) variants.remove();
+  }
+}
+
+function scheduleDataExpiry(renderedAt) {
+  const promoDeadline = expiresAt("promos", maxAge.promos);
+  const updatePromos = () => { renderPromos(); applySections(); };
+  const deadlines = [
+    [expiresAt("menu", maxAge.prices), expireMenuPrices],
+    [promoDeadline, updatePromos],
+    [expiresAt("settings", maxAge.regularHours), renderHours],
+    [expiresAt("exceptions", maxAge.specialHours), renderHours]
+  ];
+  if (setting("Особый режим")) deadlines.push([expiresAt("settings", maxAge.specialHours), renderHours]);
+  for (const promo of records("promos", rows.promos)) {
+    const end = promoEndsAt(promo);
+    if (isYes(promo["Активно"]) && end < promoDeadline) deadlines.push([end, updatePromos]);
+  }
+
+  const pending = deadlines.filter(([end]) => end > renderedAt).sort(([left], [right]) => left - right);
+  let timer;
+  function check() {
+    clearTimeout(timer);
+    const now = Date.now();
+    const due = new Set();
+    while (pending.length && pending[0][0] <= now) due.add(pending.shift()[1]);
+    for (const update of due) update();
+    if (pending.length) timer = setTimeout(check, Math.max(0, pending[0][0] - Date.now()));
+  }
+  check();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+}
+
+async function prepareFonts() {
+  const link = $("site-fonts");
+  if (!document.fonts) return;
+  let timer;
+  const deadline = new Promise((resolve) => { timer = setTimeout(resolve, 2500, false); });
+  const faces = async () => {
+    if (!link.sheet || link.media !== "all") {
+      const loaded = await new Promise((resolve) => {
+        link.addEventListener("load", () => resolve(true), { once: true });
+        link.addEventListener("error", () => resolve(false), { once: true });
+      });
+      if (!loaded) return false;
+    }
+    const required = ["400 1rem Prata", ...[400, 500, 600, 700, 800].map((weight) => `${weight} 1rem Manrope`)];
+    const loaded = await Promise.all(required.map((font) => document.fonts.load(font, "Кофейня — Diveevo 08:30, 250 ₽")));
+    return loaded.every((matching) => matching.length > 0);
+  };
+  try {
+    if (!await Promise.race([faces(), deadline])) document.documentElement.setAttribute("data-font-fallback", "");
+  } catch {
+    document.documentElement.setAttribute("data-font-fallback", "");
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 $("menu-more")?.addEventListener("click", () => {
   menuLimit += 6;
@@ -1339,3 +1493,35 @@ $("menu-reset").addEventListener("click", () => {
   $("filters").scrollLeft = 0;
   $("menu-title").focus();
 });
+
+async function initialize() {
+  const fontsReady = prepareFonts();
+  try {
+    // Собираем один снимок, чтобы настройки, порядок разделов и контент появились вместе.
+    await Promise.all(sheetKinds.map(refreshSheet));
+    saveCachedSheets();
+    const renderedAt = Date.now();
+    renderSettings();
+    renderMenuSections();
+    renderPromos();
+    renderAmenities();
+    renderHeroPhotos();
+    renderGalleryPhotos();
+    renderHours();
+    applySections();
+    renderContacts();
+    scheduleDataExpiry(renderedAt);
+    window.setInterval(updateStatus, 15000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) updateStatus(); });
+    await fontsReady;
+  } catch (error) {
+    console.error("Не удалось подготовить страницу кофейни:", error);
+    $("menu-error").hidden = false;
+  } finally {
+    document.documentElement.removeAttribute("data-startup");
+    const fragment = location.hash.slice(1);
+    if (fragment && !$(fragment)?.closest("[hidden]")) $(fragment)?.scrollIntoView({ behavior: "instant" });
+  }
+}
+
+initialize();

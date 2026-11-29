@@ -22,6 +22,24 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 500 1rem/1.65 var(--body); }
+.startup-status { display: none; }
+[data-startup] { overflow: hidden; }
+[data-startup] body > :not(.startup-status) { visibility: hidden; }
+[data-startup] .startup-status {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: .75rem;
+  padding: 1.25rem;
+  background: var(--paper);
+  color: var(--coffee);
+  font-family: system-ui, sans-serif;
+  text-align: center;
+}
+:root[data-font-fallback] { --display: Georgia, serif; --body: system-ui, sans-serif; }
 [hidden] { display: none !important; }
 h1, h2, h3, p, ul, dl, dd, figure { margin: 0; }
 h1, h2 { font-family: var(--display); font-weight: 400; line-height: 1.15; letter-spacing: -.045em; overflow-wrap: anywhere; }
@@ -42,6 +60,8 @@ section[id], #directions { scroll-margin-top: 1.25rem; }
 .eyebrow { margin-bottom: .85rem; color: var(--olive-dark); font-size: .72rem; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
 .muted, .data-note { color: var(--muted); }
 .data-note { width: fit-content; padding: .3rem .7rem; border-radius: 100px; background: var(--sand); font-size: .77rem; font-weight: 750; }
+#showcase-note { margin-bottom: .75rem; }
+#hours-note { margin: .45rem 0 0; font-size: .8rem; }
 
 .header { background: var(--paper); border-bottom: 1px solid var(--line); }
 .header-inner, .footer .shell { display: flex; align-items: center; justify-content: space-between; gap: 1rem 1.75rem; }
@@ -288,7 +308,7 @@ section[id], #directions { scroll-margin-top: 1.25rem; }
   .brand [data-name] { font-size: 1.05rem; }
   .header nav { gap: .05rem .8rem; }
   .header nav a { min-height: 44px; font-size: .78rem; }
-  .status { max-width: 48%; font-size: .69rem; padding: .36rem .55rem; }
+  .status { max-width: 48%; min-block-size: calc(2lh + .72rem + 2px); font-size: .69rem; padding: .36rem .55rem; }
   .hero-inner { padding-block: 2rem 1.65rem; }
   .hero h1 { font-size: clamp(2.28rem, 10vw, 3.65rem); }
   .hero-description { margin-block: .85rem 1.15rem; }

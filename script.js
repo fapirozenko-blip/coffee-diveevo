@@ -4,10 +4,10 @@ const spreadsheetUrl = "https://docs.google.com/spreadsheets/d/1xJno03epbyJtxuAW
 const spreadsheetId = spreadsheetUrl.match(/\/d\/([^/]+)/)[1];
 const cacheKey = `coffee-diveevo:${spreadsheetId}:v1`;
 const sheets = {
-  menu: { name: "Меню", columns: ["Категория", "Название", "Описание", "Объем", "Цена", "Теги", "Фото", "Наличие"] },
-  showcase: { name: "Витрина", columns: ["Тип", "Название", "Описание", "Цена", "Активно"] },
-  promos: { name: "Акции", columns: ["Заголовок", "Текст", "Активно"] },
-  settings: { name: "Настройки", columns: ["Параметр", "Значение"] }
+  menu: { name: "Меню", gid: 101, columns: ["Категория", "Название", "Описание", "Объем", "Цена", "Теги", "Фото", "Наличие", "На витрине"], required: ["Название", "Наличие"] },
+  showcase: { columns: ["Тип", "Название", "Описание", "Цена", "Активно"] },
+  promos: { name: "Акции", gid: 103, columns: ["Заголовок", "Текст", "Активно"] },
+  settings: { name: "Настройки", gid: 104, columns: ["Параметр", "Значение"] }
 };
 
 const starterRows = {
@@ -54,15 +54,6 @@ function node(tag, className, content) {
   return element;
 }
 
-function httpUrl(value) {
-  try {
-    const url = new URL(clean(value));
-    return ["https:", "http:"].includes(url.protocol) ? url : null;
-  } catch {
-    return null;
-  }
-}
-
 function records(kind, rows) {
   return rows.map((row) => Object.fromEntries(sheets[kind].columns.map((label, index) => [label, clean(row[index])])));
 }
@@ -71,6 +62,7 @@ function readCache() {
   try {
     const saved = JSON.parse(localStorage.getItem(cacheKey));
     return Object.fromEntries(Object.keys(sheets).filter((kind) => {
+      if (kind === "showcase") return false;
       return Array.isArray(saved?.[kind]) && saved[kind].every((row) => Array.isArray(row) && row.every((value) => typeof value === "string"));
     }).map((kind) => [kind, saved[kind]]));
   } catch {
@@ -82,79 +74,53 @@ const cachedRows = readCache();
 const rows = { ...starterRows, ...cachedRows };
 const demo = Object.fromEntries(Object.keys(sheets).map((kind) => [kind, !(kind in cachedRows)]));
 
-function convertResponse(payload, kind) {
-  if (payload?.status === "error" || !Array.isArray(payload?.table?.rows)) {
-    throw new Error("Google Sheets не вернул таблицу");
+function updateShowcase() {
+  rows.showcase = records("menu", rows.menu)
+    .filter((item) => isYes(item["Наличие"]) && isYes(item["На витрине"]))
+    .map((item) => [item["Категория"], item["Название"], item["Описание"], item["Цена"], "Да"]);
+  demo.showcase = false;
+}
+
+function parseCsv(text) {
+  const csv = text.replace(/^\uFEFF/, "");
+  const result = [];
+  let row = [];
+  const field = /("(?:[^"]|"")*"|[^",\r\n]*)(,|\r\n|\n|\r|$)/y;
+  while (true) {
+    const match = field.exec(csv);
+    if (!match) throw new Error("Некорректный CSV");
+    const [, value, separator] = match;
+    row.push(value.startsWith('"') ? value.slice(1, -1).replaceAll('""', '"') : value);
+    if (separator === ",") continue;
+    result.push(row);
+    if (!separator || field.lastIndex === csv.length) return result;
+    row = [];
   }
-
-  const labels = sheets[kind].columns.map(key);
-  const actualLabels = (payload.table.cols || []).map((column) => key(column.label));
-  let indexes = labels.map((label) => actualLabels.indexOf(label));
-  const dataRows = payload.table.rows;
-  if (indexes.some((index) => index < 0)) {
-    const firstRow = (dataRows[0]?.c || []).map((cell) => key(cell?.v));
-    const headerIndexes = labels.map((label) => firstRow.indexOf(label));
-    if (headerIndexes.every((index) => index >= 0)) {
-      indexes = headerIndexes;
-      return unpackRows(dataRows.slice(1), indexes);
-    }
-    if (!dataRows.length) return [];
-    throw new Error("Столбцы листа не совпадают с ожидаемыми");
-  }
-  return unpackRows(dataRows, indexes);
-}
-
-function unpackRows(dataRows, indexes) {
-  return dataRows.map(({ c }) => indexes.map((index) => clean(c?.[index]?.f ?? c?.[index]?.v)))
-    .filter((row) => row.some(Boolean));
-}
-
-function parseGviz(text) {
-  const response = text.trim();
-  if (response.startsWith("{")) return JSON.parse(response);
-  const match = response.match(/^(?:\/\*[\s\S]*?\*\/\s*)?google\.visualization\.Query\.setResponse\(([\s\S]*)\)\s*;?$/);
-  if (!match) throw new Error("Неожиданный ответ Google Sheets");
-  return JSON.parse(match[1]);
-}
-
-let callbackId = 0;
-
-function loadJsonp(url) {
-  return new Promise((resolve, reject) => {
-    const callback = `coffeeSheetsResponse${++callbackId}`;
-    const script = document.createElement("script");
-    const timer = window.setTimeout(() => finish(new Error("Google Sheets не ответил вовремя")), 5000);
-    function finish(error, payload) {
-      clearTimeout(timer);
-      script.remove();
-      delete window[callback];
-      if (error) reject(error);
-      else resolve(payload);
-    }
-    window[callback] = (payload) => finish(null, payload);
-    script.onerror = () => finish(new Error("Лист Google Sheets недоступен"));
-    url.searchParams.set("tqx", `out:json;responseHandler:${callback}`);
-    script.src = url.href;
-    document.head.append(script);
-  });
 }
 
 async function loadSheet(kind) {
-  const url = new URL(`https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq`);
-  url.search = new URLSearchParams({ tqx: "out:json", sheet: sheets[kind].name, headers: "1" });
+  const { gid, columns, required = columns } = sheets[kind];
+  const url = new URL(`https://docs.google.com/spreadsheets/d/${spreadsheetId}/export`);
+  url.search = new URLSearchParams({ format: "csv", gid });
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 3500);
-  let payload;
+  const timeout = window.setTimeout(() => controller.abort(), 8000);
   try {
     const response = await fetch(url, { signal: controller.signal, credentials: "omit", cache: "no-cache" });
-    if (!response.ok) throw new Error(`Google Sheets: ${response.status}`);
-    payload = parseGviz(await response.text());
-  } catch {
-    payload = await loadJsonp(url);
+    if (!response.ok || !/^text\/csv\b/i.test(response.headers.get("content-type") || "")) {
+      throw new Error("Google Sheets не вернул CSV");
+    }
+    const [header, ...data] = parseCsv(await response.text());
+    const labels = header.map(key);
+    if (kind === "menu" && !labels.includes(key("На витрине"))) {
+      const legacy = labels.indexOf(key("Блюдо дня"));
+      if (legacy >= 0) labels[legacy] = key("На витрине");
+    }
+    if (required.some((label) => !labels.includes(key(label)))) throw new Error("Отсутствуют обязательные столбцы");
+    const indexes = columns.map((label) => labels.indexOf(key(label)));
+    return data.map((row) => indexes.map((index) => clean(row[index]))).filter((row) => row.some(Boolean));
   } finally {
     clearTimeout(timeout);
   }
-  return convertResponse(payload, kind);
 }
 
 const defaultSettings = Object.fromEntries(starterRows.settings.map(([name, value]) => [key(name), value]));
@@ -268,7 +234,7 @@ function renderMenuItems() {
     && (selectedTag === filters[0] || item.tags.some((tag) => key(tag) === key(selectedTag))));
   $("menu-grid").replaceChildren(...visible.map((item) => {
     const card = node("article", "menu-card");
-    const photo = httpUrl(item["Фото"]);
+    const photo = siteSecurity.image(item["Фото"], "./preview/");
     if (photo) addImage(card, photo, item["Название"]);
     const body = node("div", "menu-card-body");
     const heading = node("div", "item-heading");
@@ -314,7 +280,7 @@ function renderIntro() {
 
   const hero = $("hero-visual");
   const art = $("hero-art");
-  const photo = httpUrl(setting("Фото главного экрана"));
+  const photo = siteSecurity.image(setting("Фото главного экрана"), "./preview/");
   hero.replaceChildren(art);
   art.hidden = Boolean(photo);
   if (photo) addImage(hero, photo, "", { eager: true, onError: () => { art.hidden = false; } });
@@ -324,7 +290,7 @@ function renderIntro() {
   for (const [name, value] of settings) {
     if (!/^(фото интерьер[а-я]*|фото галереи|галерея)(?:[\s_-]*\d+)?$/.test(name)) continue;
     for (const part of value.split(/[\s;|]+|,(?=\s*https?:\/\/)/)) {
-      const url = httpUrl(part);
+      const url = siteSecurity.image(part, "./preview/");
       if (url) images.set(url.href, url);
     }
   }
@@ -483,13 +449,13 @@ function renderContacts() {
   if (digits) $("phone").href = `tel:${phone.startsWith("+") ? "+" : ""}${digits}`;
   else $("phone").removeAttribute("href");
 
-  const telegram = httpUrl(setting("Telegram", "Ссылка Telegram", "Ссылка на Telegram", "Телеграм"));
-  const vk = httpUrl(setting("VK", "Ссылка VK", "Ссылка на VK", "ВКонтакте"));
+  const telegram = siteSecurity.social("telegram", setting("Telegram", "Ссылка Telegram", "Ссылка на Telegram", "Телеграм"));
+  const vk = siteSecurity.social("vk", setting("VK", "Ссылка VK", "Ссылка на VK", "ВКонтакте"));
   link("telegram", telegram);
   link("vk", vk);
   $("social").hidden = !telegram && !vk;
 
-  let route = httpUrl(setting("Маршрут в Яндекс Картах", "Ссылка на Яндекс Карты", "Яндекс Карты", "Яндекс маршрут", "Ссылка на маршрут", "Маршрут Яндекс", "Ссылка Яндекс", "Ссылка на Яндекс Маршрут"));
+  let route = siteSecurity.map("yandex", setting("Ссылка Яндекс Карты", "Маршрут в Яндекс Картах", "Ссылка на Яндекс Карты", "Яндекс Карты", "Яндекс маршрут", "Ссылка на маршрут", "Маршрут Яндекс", "Ссылка Яндекс", "Ссылка на Яндекс Маршрут"));
   const destination = route?.searchParams.get("rtext")?.split("~").filter(Boolean).at(-1);
   const point = coordinates(destination) || coordinates(setting("Координаты", "Координаты кофейни"))
     || coordinates([setting("Широта"), setting("Долгота")].join(";"));
@@ -504,7 +470,7 @@ function renderContacts() {
     route.searchParams.set("rtext", `~${address}`);
     route.searchParams.set("rtt", "mt");
   }
-  const gis = httpUrl(setting("Открыть в 2ГИС", "2ГИС", "Ссылка на 2ГИС", "Ссылка 2ГИС", "2GIS"))
+  const gis = siteSecurity.map("gis", setting("Открыть в 2ГИС", "2ГИС", "Ссылка на 2ГИС", "Ссылка 2ГИС", "2GIS"))
     || new URL(`https://2gis.ru/search/${encodeURIComponent(point ? `${point.lat}, ${point.lon}` : location)}`);
   link("yandex", route);
   link("map-link", route);
@@ -521,8 +487,7 @@ function renderContacts() {
 
   $("map-placeholder-text").textContent = location;
   $("map-note").textContent = route ? "Маршрут откроется в Яндекс Картах." : "Точный адрес пока не указан.";
-  let embed = httpUrl(setting("Виджет Яндекс Карт", "Миникарта Яндекс", "Карта iframe"));
-  if (embed && !/^(?:www\.)?yandex\.(?:ru|com)$/.test(embed.hostname)) embed = null;
+  let embed = siteSecurity.map("yandexFrame", setting("Виджет Яндекс Карт", "Миникарта Яндекс", "Карта iframe"));
   if (!embed && (point || route)) {
     embed = new URL("https://yandex.ru/map-widget/v1/");
     if (point) {
@@ -540,6 +505,8 @@ function renderContacts() {
     frame.title = "Кофейня на Яндекс Картах";
     frame.loading = "lazy";
     frame.tabIndex = -1;
+    frame.referrerPolicy = "no-referrer";
+    frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox");
     frame.src = embed.href;
     $("map").insertBefore(frame, $("map-link"));
   }
@@ -553,11 +520,12 @@ function renderSettings() {
 }
 
 const renderers = { menu: renderMenu, showcase: renderShowcase, promos: renderPromos, settings: renderSettings };
+if (cachedRows.menu) updateShowcase();
 for (const render of Object.values(renderers)) render();
 window.setInterval(updateStatus, 15000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) updateStatus(); });
 
-for (const [kind, render] of Object.entries(renderers)) {
+for (const kind of Object.keys(sheets).filter((kind) => sheets[kind].gid)) {
   loadSheet(kind).then((result) => {
     rows[kind] = result;
     demo[kind] = false;
@@ -567,7 +535,11 @@ for (const [kind, render] of Object.entries(renderers)) {
     } catch {
       // Данные всё равно доступны в текущей вкладке.
     }
-    render();
+    renderers[kind]();
+    if (kind === "menu") {
+      updateShowcase();
+      renderShowcase();
+    }
   }).catch((error) => {
     console.warn(`Лист «${sheets[kind].name}» не обновился:`, error.message);
   });
