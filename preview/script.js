@@ -1176,8 +1176,15 @@ function coordinates(value) {
 function renderContactMap(point) {
   const map = $("map");
   function hideMap() {
+    const bounds = map.parentElement.getBoundingClientRect();
+    const routeIsInView = location.hash === "#directions" && bounds.top < innerHeight && bounds.bottom > 0;
     map.hidden = true;
     $("map-note").hidden = true;
+    const actions = $("map-actions");
+    if (routeIsInView && !actions.hidden && actions.getBoundingClientRect().top < 0) {
+      // После исчезновения виджета кнопки могут сместиться выше видимой области.
+      $("directions").scrollIntoView({ behavior: "instant" });
+    }
   }
   if (!point) {
     hideMap();
@@ -1283,11 +1290,13 @@ function renderContacts() {
   const routeAddress = address && address !== defaultSettings["адрес"] ? address : "";
   if (!route && point) {
     route = new URL("https://yandex.ru/maps/");
+    route.searchParams.set("mode", "routes");
     route.searchParams.set("rtext", `~${point.lat},${point.lon}`);
     route.searchParams.set("rtt", "mt");
   }
   if (!route && routeAddress) {
     route = new URL("https://yandex.ru/maps/");
+    route.searchParams.set("mode", "routes");
     route.searchParams.set("rtext", `~${routeAddress}`);
     route.searchParams.set("rtt", "mt");
   }
@@ -1303,6 +1312,13 @@ function renderContacts() {
     googleRoute.search = new URLSearchParams({ api: "1", destination: googleDestination });
   }
 
+  // Старая ссылка задаёт адрес текстом, а приложение ожидает координаты в rtext.
+  // Для этого адреса используем ту же точку, что и у встроенной карты.
+  if (route && widgetPoint && destination === "Нижегородская область, село Дивеево, Арзамасская улица, 73") {
+    route.searchParams.set("mode", "routes");
+    route.searchParams.set("rtext", `~${widgetPoint.lat},${widgetPoint.lon}`);
+  }
+
   const yandexEnabled = settingEnabled("Показывать кнопку Яндекс Карты");
   const gisEnabled = settingEnabled("Показывать кнопку 2ГИС");
   const googleEnabled = settingEnabled("Показывать кнопку Google Карты");
@@ -1310,6 +1326,8 @@ function renderContacts() {
   const gisButton = gisEnabled ? gis : null;
   const googleButton = googleEnabled ? googleRoute : null;
   link("yandex", yandexButton);
+  // Обычный HTTPS-переход оставляет открытие приложения системе, а при его отсутствии работает в браузере.
+  $("yandex").removeAttribute("target");
   link("gis", gisButton);
   link("google-maps", googleButton);
   const primaryRoute = yandexButton || gisButton || googleButton;
@@ -1410,7 +1428,9 @@ function applySections() {
   }
   for (const anchor of document.querySelectorAll('a[href^="#"]')) {
     const id = anchor.getAttribute("href").slice(1);
-    if (["menu", "about", "contacts", "directions"].includes(id)) anchor.hidden = Boolean($(id)?.closest("[hidden]"));
+    if (["menu", "about", "contact-info", "hours-block", "directions"].includes(id)) {
+      anchor.hidden = Boolean($(id)?.closest("[hidden]"));
+    }
   }
 }
 

@@ -151,3 +151,141 @@
     opacity: .56;
   }
 }
+
+/* Mobile ornament stays behind the headings and calls to action in their existing space. */
+@media (max-width: 40rem) {
+  .hero h1 { position: relative; }
+  .hero h1::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    inset: -2.35rem 0 auto auto;
+    width: min(87%, 19.5rem);
+    height: min(11rem, calc(100% + 2.35rem));
+    background: url("./images/decor/flowering-v2/01-main-branch.webp") right top / 100% auto no-repeat;
+    mask-image: linear-gradient(#000 80%, transparent);
+    opacity: .18;
+  }
+  #showcase > .section-heading::before,
+  #menu > .section-heading::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    background: url("./images/decor/flowering-v2/10-soft-branch.webp") right center / contain no-repeat;
+  }
+
+  .hero-copy::before,
+  .hero-inner::after,
+  .promo-heading::after,
+  .showcase-tools::before {
+    content: none;
+  }
+
+  .hero + .announcements::after {
+    content: "";
+    inset: auto .35rem calc(100% + .15rem) auto;
+    width: min(54%, 9.15rem);
+    height: 3.45rem;
+    background-image: url("./images/decor/flowering-v2/02-flowering-branch.webp"),
+      url("./images/decor/flowering-v2/04-blossom.webp");
+    background-position: left bottom, right center;
+    background-size: auto 100%, auto 96%;
+    opacity: .71;
+    transform: none;
+  }
+
+  #showcase::before {
+    --flower: url("./images/decor/flowering-v2/06-beans.webp");
+    content: "";
+    inset: .25rem .55rem auto auto;
+    width: min(29%, 5.8rem);
+    height: 2.35rem;
+    background-position: right center;
+    opacity: .73;
+  }
+  #showcase > .section-heading {
+    position: relative;
+  }
+  #showcase > .section-heading::before {
+    inset: 1.55rem 0 auto auto;
+    width: min(59%, 14rem);
+    height: min(calc(100% - 1.55rem), 5.15rem);
+    background-image: url("./images/decor/flowering-v2/09-corner.webp");
+    background-position: right top;
+    opacity: .24;
+  }
+
+  #menu > .section-heading::before {
+    inset: .05rem auto 0 0;
+    width: min(58%, 13rem);
+    background-position: left center;
+    opacity: .22;
+  }
+  #menu > .section-heading::after {
+    inset-inline-end: .45rem;
+    inset-block-end: .25rem;
+    width: min(52%, 11.25rem);
+    height: 4.7rem;
+    background-position: right center;
+    opacity: .73;
+  }
+  .menu-more-wrap:has(> #menu-more:not([hidden]))::before {
+    inset: 0 12% 0 auto;
+    width: 76%;
+    height: auto;
+    background-size: 100% auto;
+    opacity: .53;
+    transform: none;
+  }
+
+  .menu-more-wrap:has(> #menu-more:not([hidden]))::after {
+    inset: 0 .25rem 0 auto;
+    width: min(19%, 4.65rem);
+    height: min(100%, 2.5rem);
+    margin-block: auto;
+    background-position: right center;
+    opacity: .79;
+    transform: none;
+  }
+  .menu-more-wrap:has(> #menu-collapse:not([hidden]))::before,
+  .menu-more-wrap:has(> #menu-collapse:not([hidden]))::after { content: none; }
+
+  .about::before {
+    inset: .15rem .3rem auto auto;
+    width: min(55%, 12.5rem);
+    height: 4.35rem;
+    background-position: right top;
+    opacity: .56;
+  }
+  #menu:not([hidden]) + .about::before {
+    inset-block-start: -.85rem;
+    height: 5.35rem;
+  }
+  .about::after {
+    inset: auto auto .15rem .2rem;
+    width: min(49%, 8.5rem);
+    height: 2.75rem;
+    background-image: url("./images/decor/flowering-v2/11-leaf-waves.webp");
+    background-position: left bottom;
+    background-size: contain;
+    opacity: .64;
+  }
+
+  .contact-section > .shell::before {
+    inset: .45rem .4rem auto auto;
+    width: min(58%, 13rem);
+    height: 6rem;
+    background-position: right center;
+    mask-image: linear-gradient(#000 68%, transparent);
+    opacity: .31;
+    transform: none;
+  }
+  .directions::after {
+    inset: calc(100% + .1rem) 1rem auto auto;
+    width: 7.5rem;
+    height: 2.85rem;
+    opacity: .79;
+  }
+}
