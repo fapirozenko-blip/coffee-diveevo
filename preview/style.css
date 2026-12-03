@@ -17,6 +17,7 @@
   --display: "Prata", Georgia, serif;
   --body: "Manrope", system-ui, sans-serif;
   --bottom-nav: calc(72px + env(safe-area-inset-bottom));
+  --route-scroll-clearance: 2.5rem;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -54,7 +55,7 @@ a { color: inherit; text-underline-offset: .22em; }
 
 .shell { width: min(100% - 5rem, 1200px); margin-inline: auto; }
 .section { padding-block: clamp(3.4rem, 7vw, 6.5rem); }
-section[id], #directions { scroll-margin-top: 1.25rem; }
+section[id], #contact-info, #hours-block, #directions { scroll-margin-block-start: 1.25rem; }
 .sr-only, .skip-link:not(:focus) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip-link:focus { position: fixed; z-index: 110; top: .75rem; left: .75rem; padding: .65rem 1rem; background: var(--card); }
 .eyebrow { margin-bottom: .85rem; color: var(--olive-dark); font-size: .72rem; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
@@ -241,7 +242,16 @@ section[id], #directions { scroll-margin-top: 1.25rem; }
 .map iframe:focus-visible { outline-offset: -4px; }
 #map-note { margin-top: .65rem; color: var(--muted); font-size: .86rem; }
 .map-actions { flex-wrap: nowrap; margin-top: .65rem; }
-.directions { display: flex; flex-direction: column; container: map-panel / inline-size; }
+.directions { position: relative; display: flex; flex-direction: column; container: map-panel / inline-size; }
+.directions-anchor {
+  position: absolute;
+  /* На низких экранах оставляем в видимой области кнопки и доступную часть карты. */
+  inset-block-start: max(0px, calc(100% - 100svh + var(--route-scroll-clearance)));
+  inset-inline-start: 0;
+  inline-size: 1px;
+  block-size: 1px;
+  pointer-events: none;
+}
 .directions:has(> .map[hidden]) { align-self: start; }
 .map-actions .button { gap: .38rem; min-width: 0; max-width: 100%; padding-inline: calc(.75rem - 2.5px); }
 @container map-panel (max-width: 39rem) {
@@ -301,7 +311,10 @@ section[id], #directions { scroll-margin-top: 1.25rem; }
   .showcase-grid { grid-auto-columns: 64%; }
 }
 @media (max-width: 640px) {
-  html { scroll-padding-bottom: calc(var(--bottom-nav) + 12px); }
+  :root {
+    --route-scroll-clearance: calc(var(--bottom-nav) + 2.5rem);
+    scroll-padding-bottom: calc(var(--bottom-nav) + 12px);
+  }
   body { padding-bottom: var(--bottom-nav); }
   .shell, .announcements { width: calc(100% - 2rem); }
   .section { padding-block: 3rem; }

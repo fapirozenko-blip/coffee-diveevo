@@ -21,12 +21,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link id="site-fonts" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=Prata&amp;display=swap" rel="stylesheet" media="print">
   <script src="./security.js?v=preview-readiness-20261130-1"></script>
-  <link rel="stylesheet" href="./style.css?v=preview-map-20261130-2">
+  <link rel="stylesheet" href="./style.css?v=preview-navigation-20261203">
   <link rel="stylesheet" href="./flowering.css">
   <link rel="stylesheet" href="./flowering-refinement.css">
   <link rel="stylesheet" href="./flowering-balance.css">
   <link rel="icon" type="image/png" href="./images/brand-mark.png">
-  <script src="./script.js?v=preview-demo-20261130-1" defer></script>
+  <script src="./script.js?v=preview-navigation-20261203" defer></script>
 </head>
 <body>
   <div class="startup-status" role="status">
@@ -38,8 +38,8 @@
     <div class="shell header-inner">
       <a class="brand" href="#top"><img class="brand-mark" src="./images/brand-mark.png" alt="" width="48" height="48"><span class="brand-wordmark"><span data-name>Кофейня</span><small>Дивеево</small></span></a>
       <nav aria-label="Навигация">
-        <a href="#menu">Меню</a><a href="#about">О нас</a><a href="#contacts">Часы работы</a>
-        <a href="#contacts">Контакты</a><a href="#directions">Как добраться</a>
+        <a href="#menu">Меню</a><a href="#about">О нас</a><a href="#hours-block">Часы работы</a>
+        <a href="#contact-info">Контакты</a><a href="#directions">Как добраться</a>
       </nav>
       <p class="status" id="status"><span class="status-dot" aria-hidden="true"></span><span id="status-text">Уточняем часы работы</span></p>
     </div>
@@ -55,7 +55,7 @@
           <p class="hero-description" id="hero-description">Кофе, завтраки весь день и время для себя в самом сердце Дивеева.</p>
           <div class="actions">
             <a class="button button-primary" id="hero-menu" href="#menu">Смотреть меню</a>
-            <a class="button button-outline" id="hero-route" href="#contacts">Как добраться</a>
+            <a class="button button-outline" id="hero-route" href="#directions">Как добраться</a>
           </div>
           <ul class="amenities" data-amenities></ul>
         </div>
@@ -128,7 +128,7 @@
         <p class="eyebrow">В гости</p>
         <h2 id="contact-title">Контакты и как добраться</h2>
         <div class="contact-grid">
-          <div class="contact-info">
+          <div class="contact-info" id="contact-info">
             <div>
               <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11s-7-6-7-11a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>Адрес</h3>
               <address id="address">с. Дивеево, Нижегородская область</address>
@@ -154,7 +154,8 @@
             </div>
             <div class="actions" id="custom-contacts" hidden></div>
           </div>
-          <div class="directions" id="directions">
+          <div class="directions">
+            <span class="directions-anchor" id="directions" aria-hidden="true"></span>
             <div class="map" id="map">
               <div class="map-placeholder"><span aria-hidden="true">◎</span><p id="map-placeholder-text">Дивеево, Нижегородская область</p></div>
             </div>
